@@ -318,11 +318,19 @@ function pads(){let l=[];try{l=navigator.getGamepads?navigator.getGamepads():[]}
 addEventListener('blur',()=>{if(!menu&&hero&&cfg.time)pauseMenu()});
 
 /* ---------- speech: reads out what's lit. New speech always cuts off the old ---------- */
-function speak(t){const s=window.speechSynthesis;if(!cfg.talk||!s||!window.SpeechSynthesisUtterance)return;hush();
-  const id=TALK.id,u=new SpeechSynthesisUtterance(t.replace(/\?\?\?/g,'Not found yet:').replace(/\s*\n\s*/g,' ').replace(/([.!?:])\.(?=\s|$)/g,'$1').trim()),all=s.getVoices(),en=all.filter(v=>/^en([-_]|$)/i.test(v.lang)),l=en.length?en:all,v=l.find(x=>x.name===VO.voiceName)||l[VO.voiceIndex]||l[0];
+/* The hub lends its enhanced voice when the player has it on: SwitchHubSpeech, on a page from this same site. Otherwise the browser speaks. */
+let lent=null;
+function lender(){try{const p=window.parent,s=p!==window&&p.location.origin===location.origin&&p.SwitchHubSpeech;return s&&s.version===1&&typeof s.speak==='function'?s:null}catch(e){return null}}
+function askHub(t){const s=lender(),id=TALK.id;if(!s)return false;
+  lent=s;TALK.until=performance.now()+5000+2*Math.min(90000,Math.max(6000,3000+t.length*100/Math.max(.5,VO.rate))); /* the hub reports the end; this is for one that never does */
+  try{if(s.speak(window,t,()=>{if(id===TALK.id&&lent===s){lent=null;TALK.until=0}})===true)return true}catch(e){try{s.cancel(window)}catch(e){}}
+  lent=null;TALK.until=0;return false}
+function speak(t){if(!cfg.talk)return;hush();t=t.replace(/\?\?\?/g,'Not found yet:').replace(/\s*\n\s*/g,' ').replace(/([.!?:])\.(?=\s|$)/g,'$1').trim();if(askHub(t))return;
+  const s=window.speechSynthesis;if(!s||!window.SpeechSynthesisUtterance)return;
+  const id=TALK.id,u=new SpeechSynthesisUtterance(t),all=s.getVoices(),en=all.filter(v=>/^en([-_]|$)/i.test(v.lang)),l=en.length?en:all,v=l.find(x=>x.name===VO.voiceName)||l[VO.voiceIndex]||l[0];
   if(v)u.voice=v;u.rate=VO.rate;u.pitch=VO.pitch;u.volume=VO.volume;u.onend=u.onerror=()=>{if(id===TALK.id)TALK.until=0};
   TALK.until=performance.now()+Math.min(30000,1500+u.text.length*85/VO.rate);try{s.speak(u)}catch(e){TALK.until=0}}
-function hush(){TALK.id++;TALK.until=0;try{speechSynthesis.cancel()}catch(e){}}
+function hush(){TALK.id++;TALK.until=0;if(lent){const s=lent;lent=null;try{s.cancel(window)}catch(e){}}try{speechSynthesis.cancel()}catch(e){}}
 const waiting=()=>AID.wait&&(menu||!cfg.time)&&performance.now()<TALK.until; /* the highlight waits for speech, unless the robots don't */
 const itemTalk=it=>[it.n,it.opt?optText(it.opt):it.em,it.d].filter(Boolean).join('. ')+'.';
 const menuTalk=()=>{const m=menu;if(m.h===lastH)return'';lastH=m.h;return[m.h,m.s,m.book?[...document.querySelectorAll('#book p')].map(p=>p.textContent).join('. '):''].filter(Boolean).join('. ')+'. '};
