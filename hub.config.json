@@ -3,9 +3,10 @@
   "id": "headswap",
   "title": "Headswap",
   "description": "Punch robots, rip their heads off and wear them. Every head brings a new attack, and mixing two makes a remix.",
-  "version": "0.1",
+  "version": "0.2",
   "launchPath": "./",
   "image": "cover.webp",
   "standalone": true,
+  "profileSaves": 1,
   "hubs": { "switch": false, "benny": false }
 }

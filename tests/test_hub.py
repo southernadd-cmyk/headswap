@@ -1,0 +1,145 @@
+"""Plays the game inside a pretend hub (needs playwright). Message shapes: docs/PROTOCOL.md in southernadd-cmyk/switch."""
+import json, os, pathlib, unittest
+from playwright.sync_api import sync_playwright
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+GAME = (ROOT / 'headswap.html').read_text(encoding='utf8')
+ID = '0123456789abcdef' * 2
+SHOTS = os.environ.get('SHOTS')
+SCAN = dict(autoScan=True, scanInterval=3000, inputSensitivity=50, spaceBrake=True, waitForSpeech=True, parking='off', loopsBeforeParking=2)
+VOICE = dict(ttsEnabled=True, rate=1.5, pitch=1, volume=.5, voiceName=None, voiceIndex=0)
+SHOW = dict(highContrast=False, largeText=False, reducedMotion=False, highlight='yellow')
+HOST = '''<!doctype html><style>html,body{margin:0;height:100%%}iframe{border:0;width:100%%;height:100%%;display:block}</style><iframe id=f></iframe><script>
+const S=%s,got=[];localStorage.setItem('narbe-scan-settings',JSON.stringify(S['narbe-scan-settings']));localStorage.setItem('narbe-voice-settings',JSON.stringify(S['narbe-voice-settings']));localStorage.setItem('switch-hub-v1',JSON.stringify(S['switch-hub-display-settings']));
+const send=(t,s,o)=>f.contentWindow.postMessage({type:t+'-changed',settings:Object.assign(S[t],s)},location.origin);
+addEventListener('message',e=>{got.push(e.data);const t=(e.data.type||'');if(t.endsWith('-request')&&S[t.slice(0,-8)])send(t.slice(0,-8),{});if(t.endsWith('-changed'))send(t.slice(0,-8),e.data.settings)});
+f.src='/headswap/%s#test';</script>'''
+VOICEBOX = '''window.heard=[];window.SpeechSynthesisUtterance=function(t){this.text=t};
+Object.defineProperty(window,'speechSynthesis',{value:{cur:null,getVoices:()=>[],cancel(){this.cur=null},speak(u){this.cur=u;heard.push(u)}}});'''
+SEEN = "for(const k of['moves','rip','element','remix','dodge',...Object.keys(HS.KIND)])HS.cfg.seen[k]=1;"
+FIGHT = SEEN + "HS.manual=true;HS.newRun();for(let i=0;i<900&&HS.s.mode!=='pick';i++)HS.tick(1/60);"
+TICK = "(s)=>{for(let t=0;t<s;t+=1/60)HS.tick(1/60)}"
+
+class Hub(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls): cls.pw = sync_playwright().start(); cls.b = cls.pw.chromium.launch()
+    @classmethod
+    def tearDownClass(cls): cls.b.close(); cls.pw.stop()
+    def setUp(self): self.errors = []
+    def tearDown(self): self.assertEqual(self.errors, [])
+    def open(self, scan={}, voice={}, show={}, query='?hubProfile=' + ID, host='/switch/', size=(1200, 720), ctx=None):
+        state = {'narbe-scan-settings': {**SCAN, **scan}, 'narbe-voice-settings': {**VOICE, **voice}, 'switch-hub-display-settings': {**SHOW, **show}}
+        c = ctx or self.b.new_context(viewport=dict(width=size[0], height=size[1]))
+        if not ctx:
+            c.add_init_script(VOICEBOX)
+            c.route('**/*', lambda r: r.fulfill(content_type='text/html', body=GAME if '/headswap/' in r.request.url else c.host))
+        c.host = HOST % (json.dumps(state), query)
+        pg = c.new_page(); pg.on('pageerror', lambda e: self.errors.append(str(e))); pg.goto('http://hub.test' + host)
+        for _ in range(50):
+            g = next((f for f in pg.frames if '/headswap/' in f.url), None)
+            if g and g.evaluate('!!window.HS'): break
+            pg.wait_for_timeout(50)
+        pg.wait_for_timeout(150); g.focus('body'); return pg, g
+    cfg = staticmethod(lambda g, k: g.evaluate('k=>HS.cfg[k]', k))
+    items = staticmethod(lambda g: g.evaluate('HS.s.menu.items.map(i=>i.n)'))
+
+    def test_settings_arrive_and_change(self):
+        pg, g = self.open(dict(autoScan=False, scanInterval=4000, inputSensitivity=200), show=dict(reducedMotion=True, highlight='cyan'))
+        self.assertEqual([self.cfg(g, k) for k in ('sw', 'scan', 'rep', 'talk', 'fx')], [2, 4, .2, 1, 0])
+        self.assertEqual(self.items(g), ['Play', 'How to play', 'Remix book', 'Options', 'Exit to hub'])
+        pg.evaluate("send('narbe-scan-settings',{autoScan:true,scanInterval:1000})"); pg.wait_for_timeout(100)
+        self.assertEqual([self.cfg(g, 'sw'), self.cfg(g, 'scan')], [1, 1])
+        pg.evaluate("send('narbe-scan-settings',{scanInterval:'fast',autoScan:7})"); pg.wait_for_timeout(100)
+        self.assertEqual([self.cfg(g, 'sw'), self.cfg(g, 'scan')], [1, 1])
+
+    def test_choices_in_the_game_reach_the_hub(self):
+        pg, g = self.open()
+        press = lambda label: g.evaluate("n=>{HS.s.menu.items.find(i=>i.n===n).f()}", label)
+        press('Options'); press('Arrow speed'); pg.wait_for_timeout(100)          # 3 seconds -> 2
+        self.assertEqual(pg.evaluate("S['narbe-scan-settings'].scanInterval"), 2000)
+        press('Arrow speed'); pg.wait_for_timeout(100)                             # 1.5 is not a hub speed: it stays in this game
+        pg.evaluate("send('narbe-scan-settings',{})"); pg.wait_for_timeout(100)
+        self.assertEqual((self.cfg(g, 'scan'), pg.evaluate("S['narbe-scan-settings'].scanInterval")), (1.5, 2000))
+        press('Speech'); press('Switches'); pg.wait_for_timeout(100)
+        self.assertEqual(pg.evaluate("[S['narbe-voice-settings'].ttsEnabled,S['narbe-scan-settings'].autoScan]"), [False, False])
+
+    def test_each_player_has_their_own_save(self):
+        pg, g = self.open(); g.evaluate(FIGHT + "HS.cfg.best={1:77};HS.press")
+        g.evaluate("HS.s.run.score=5;HS.enter({type:'repair'})")
+        g.evaluate("HS.cfg.diff=0;HS.s.menu;HS.cards(['walk'],()=>{})")
+        keys = pg.evaluate("Object.keys(localStorage).filter(k=>/headswap/.test(k)).sort()")
+        self.assertEqual(keys, [f'switch-hub-save-v1:{ID}:headswap:{r}' for r in ('prefs', 'run')])
+        _, again = self.open(ctx=pg.context); self.assertEqual(self.items(again)[0], 'Carry on')
+        _, other = self.open(ctx=pg.context, query='?hubProfile=' + ID[::-1]); self.assertEqual(self.items(other)[0], 'Play')
+        self.assertEqual(self.cfg(other, 'best'), {})
+
+    def test_a_broken_player_link_saves_nothing(self):
+        for query, host in (('?hubProfile=nope', '/switch/'), ('?hubProfile=' + ID, '/elsewhere/')):
+            pg, g = self.open(query=query, host=host); g.evaluate(FIGHT)
+            self.assertEqual(pg.evaluate("Object.keys(localStorage).filter(k=>/headswap/.test(k))"), [])
+
+    def test_exit(self):
+        pg, g = self.open(); g.evaluate(FIGHT); g.press('body', 'Escape')
+        self.assertEqual(self.items(g)[-1], 'Exit to hub'); g.evaluate("HS.s.menu.items.at(-1).f()"); pg.wait_for_timeout(100)
+        self.assertEqual(pg.evaluate("got.at(-1)"), {'action': 'focusBackButton'})
+
+    def test_strangers_are_ignored(self):
+        pg, g = self.open()
+        g.evaluate("window.postMessage({type:'narbe-scan-settings-changed',settings:{scanInterval:5000}},'*')"); pg.wait_for_timeout(100)
+        self.assertEqual(self.cfg(g, 'scan'), 3)
+
+    def test_one_switch_enter_picks_and_space_pauses(self):
+        pg, g = self.open(voice=dict(ttsEnabled=False)); g.evaluate('HS.manual=true')
+        g.press('body', 'Space'); g.evaluate(TICK, 9); self.assertEqual(g.evaluate('HS.scan.i'), 0)
+        self.assertIn('Paused', g.inner_text('#say')); pg.wait_for_timeout(100)
+        g.press('body', 'Space'); g.evaluate(TICK, 5); self.assertEqual(g.evaluate('HS.scan.i'), 1); pg.wait_for_timeout(100)
+        g.press('body', 'Enter'); self.assertEqual(g.evaluate('HS.s.menu.h'), 'One press, one move')
+
+    def test_space_still_picks_with_the_brake_off(self):
+        pg, g = self.open(dict(spaceBrake=False)); g.press('body', 'Space'); self.assertEqual(g.evaluate('HS.s.menu.h'), 'How hard?')
+
+    def test_one_space_switch_is_never_stuck(self):
+        """Two switches are set but only Space is ever pressed: the rescue screen leads to a game Space can play."""
+        pg, g = self.open(dict(autoScan=False)); g.evaluate(FIGHT)
+        for _ in range(15): g.evaluate("HS.noDebounce();HS.press(1,true)")
+        self.assertEqual(g.evaluate('HS.s.menu.h'), 'Only using one switch?')
+        g.evaluate("HS.noDebounce();HS.press(1,true)"); self.assertEqual((self.cfg(g, 'sw'), g.evaluate('HS.s.mode')), (1, 'pick'))
+        g.evaluate("HS.noDebounce();HS.press(1,true)"); self.assertEqual(g.evaluate('HS.s.mode'), 'act')
+
+    def test_speech_and_waiting(self):
+        pg, g = self.open(); u = g.evaluate("(()=>{const u=heard.at(-1);return[u.text,u.rate,u.volume]})()")
+        self.assertEqual(u, ['Headswap. Punch robots. Rip their heads off. Wear them. Play.', 1.5, .5])
+        g.evaluate("HS.manual=true"); g.evaluate(TICK, 9); self.assertEqual(g.evaluate('HS.scan.i'), 0)
+        g.evaluate("speechSynthesis.cur.onend()"); g.evaluate(TICK, 5); self.assertEqual(g.evaluate("heard.at(-1).text"), 'How to play.')
+        g.evaluate("heard.length=0;" + FIGHT); said = g.evaluate("heard.map(u=>u.text)")
+        self.assertTrue(any('First contact' in t for t in said), said); self.assertRegex(said[-1], r'^\d+ hearts\. Punch\. Grunt')
+        g.evaluate("HS.cfg.found={'boom+wave':1};HS.book(()=>{},0)"); t = g.evaluate("heard.at(-1).text")
+        self.assertIn('Attack', t); self.assertIn('Not found yet', t); self.assertNotIn('?', t)
+        n = g.evaluate("heard.length"); pg.evaluate("send('narbe-voice-settings',{ttsEnabled:false})"); pg.wait_for_timeout(100)
+        g.evaluate("HS.help(0,()=>{})"); self.assertEqual(g.evaluate("heard.length"), n)
+
+    def test_parking(self):
+        pg, g = self.open(dict(parking='auto', loopsBeforeParking=1), dict(ttsEnabled=False)); g.evaluate('HS.manual=true')
+        self.assertEqual(g.evaluate('[HS.scan.parked,document.querySelectorAll(".it.on").length]'), [True, 0])
+        go = lambda: g.evaluate("HS.noDebounce();HS.press(2)")
+        g.evaluate(TICK, 9); self.assertTrue(g.evaluate('HS.scan.parked')); go(); self.assertEqual(g.evaluate('[HS.scan.parked,HS.scan.i]'), [False, 0])
+        g.evaluate(TICK, 18); self.assertTrue(g.evaluate('HS.scan.parked'))
+        g.evaluate(FIGHT); self.assertTrue(g.evaluate('HS.scan.parked')); g.evaluate('HS.tick(1/60);HS.render()'); go(); self.assertEqual(g.evaluate('HS.s.mode'), 'pick'); go(); self.assertEqual(g.evaluate('HS.s.mode'), 'act')
+        pg, g = self.open(dict(parking='chosen'), dict(ttsEnabled=False)); g.evaluate('HS.manual=true'); go = lambda: g.evaluate("HS.noDebounce();HS.press(2)"); go()
+        g.evaluate(TICK, 17.5); self.assertTrue(g.evaluate('HS.scan.blank')); g.evaluate(TICK, 3); self.assertEqual(g.evaluate('HS.scan.i'), 0)
+        g.evaluate(TICK, 15.5); self.assertTrue(g.evaluate('HS.scan.blank')); go(); self.assertTrue(g.evaluate('HS.scan.parked'))
+
+    def test_everything_fits_in_large_text(self):
+        for size in ((1200, 720), (1024, 600), (860, 520), (390, 780)):
+            for show in ({}, dict(largeText=True, highContrast=True, highlight='pink')):
+                pg, g = self.open(show=show, size=size); name = f"{size[0]}{'-large' if show else ''}"
+                shot = lambda n: SHOTS and (g.evaluate('HS.render()'), pg.screenshot(path=f'{SHOTS}/{n}-{name}.png'))
+                over = lambda: g.evaluate("(()=>{const b=document.querySelector('#box'),r=b.getBoundingClientRect(),m=document.querySelector('#menu').getBoundingClientRect(),s=document.querySelector('#say').getBoundingClientRect(),p=document.querySelector('#panel').getBoundingClientRect();return HS.s.menu.h+' '+[Math.max(b.scrollHeight-b.clientHeight,Math.round(r.bottom-m.bottom),0),Math.max(0,Math.round(s.bottom-p.bottom))].join()})()")
+                seen = [over()]; shot('title')
+                g.evaluate("HS.manual=true;HS.s.menu.items.find(i=>i.n==='Options').f()"); seen.append(over()); shot('options')
+                for i in range(5): g.evaluate("i=>HS.help(i,()=>{})", i); seen.append(over())
+                g.evaluate(FIGHT); shot('fight'); g.press('body', 'Escape'); seen.append(over()); shot('pause')
+                bad = [s for s in seen if not s.endswith(' 0,0')]
+                with self.subTest(name): self.assertEqual(bad, [])
+                pg.context.close()
+
+if __name__ == '__main__': unittest.main()

@@ -85,12 +85,12 @@ function preview(g,e){
 function marker(g,e,s=1){
   const r=62*s+6,y=e.y-(e.z||0)-(e.boss?195:212)*s,by=Math.sin(T*5)*6,low=y<52,yy=low?e.y+r*.5+44:y;
   g.lineWidth=20;g.strokeStyle=INK;g.beginPath();g.ellipse(e.x,e.y+2,r,r*.5,0,0,TAU);g.stroke();g.lineWidth=11;g.strokeStyle='#fff';g.stroke();
-  if(autoScan()){const p=clamp(1-scan.t/scan.dwell,0,1);g.strokeStyle='#1479ff';g.beginPath();g.ellipse(e.x,e.y+2,r,r*.5,0,-Math.PI/2,-Math.PI/2+TAU*p);g.stroke()}
-  g.save();g.translate(clamp(e.x,40,W-40),yy+by);if(low)g.scale(1,-1);g.beginPath();[[-16,-46],[16,-46],[16,-16],[36,-16],[0,20],[-36,-16],[-16,-16]].forEach(p=>g.lineTo(...p));g.closePath();g.lineJoin='round';g.lineWidth=14;g.strokeStyle=INK;g.stroke();g.lineWidth=5;g.strokeStyle='#fff';g.stroke();g.fillStyle='#1479ff';g.fill();g.restore()}
+  if(autoScan()){const p=clamp(1-scan.t/scan.dwell,0,1);g.strokeStyle=AID.sel||'#1479ff';g.beginPath();g.ellipse(e.x,e.y+2,r,r*.5,0,-Math.PI/2,-Math.PI/2+TAU*p);g.stroke()}
+  g.save();g.translate(clamp(e.x,40,W-40),yy+by);if(low)g.scale(1,-1);g.beginPath();[[-16,-46],[16,-46],[16,-16],[36,-16],[0,20],[-36,-16],[-16,-16]].forEach(p=>g.lineTo(...p));g.closePath();g.lineJoin='round';g.lineWidth=14;g.strokeStyle=INK;g.stroke();g.lineWidth=5;g.strokeStyle='#fff';g.stroke();g.fillStyle=AID.sel||'#1479ff';g.fill();g.restore()}
 const RC={Pop:'#fff',Boom:'#ff8a1f',Glitch:'#ffe21f',Rip:'#ffe21f',Block:'#8fd0ff'};
 function render(){
   const g=C;g.setTransform(SC,0,0,SC,0,0);const sx=shake?rnd(shake,-shake):0,sy=shake?rnd(shake,-shake):0;g.save();g.translate(sx,sy);g.imageSmoothingEnabled=false;
-  if(floorC){const m=Math.max(W,Hh)*1.02;g.drawImage(floorC,(W-m)/2,(Hh-m)/2,m,m)}
+  if(floorC){const m=Math.max(W,Hh)*1.02;g.drawImage(floorC,(W-m)/2,(Hh-m)/2,m,m);if(AID.hc&&!(menu&&menu.title)){g.fillStyle='rgba(21,18,15,.8)';g.fillRect(-20,-20,W+40,Hh+40)}}
   if(menu&&menu.title){drawTitle(g);g.restore();return}
   if(!hero){g.restore();return}
   const tg=mode==='pick'?scan.list[scan.i]:null,e=tg&&typeof tg==='object'?tg:null;
@@ -129,7 +129,7 @@ function hud(){
     const m=h.c==='blit'?0:Math.max(chargesFor(h.c),h.n);$('#pips').innerHTML=h.c==='blit'?'':h.n>0?[...Array(m)].map((_,i)=>`<i class="${i<h.n?'f':''}"></i>`).join(''):'Empty';
     $('#over').className=run.over>=100?'full':'';$('#over i').style.transform=`scaleX(${run.over/100})`}}
 let said='';
-function say(t,d){const k=t+'|'+d;if(k===said)return;said=k;$('#say b').textContent=t;$('#say span').textContent=d}
+function say(t,d){const k=t+'|'+d;if(k===said)return;said=k;$('#say b').textContent=t;$('#say span').textContent=d;fitSay()}
 const hearts=n=>n===1?'1 heart':n+' hearts';
 const sayMix=(t,m)=>say(`${W_[m.c].sec?(cfg.found[m.c]?'Secret':'New secret'):t}: ${nameOf(m)}`,`${descOf(m)} ${elNames(m)}, power +${m.mix}.`);
 function sayTarget(){
@@ -147,41 +147,59 @@ function sayTarget(){
   say(a==='throw'?'Throw your head':W_[a].verb,`${nm}${e.head.els[0]&&e.t!=='bomb'?', '+EL[e.head.els[0]].n.toLowerCase():''}. ${taught[a+(h.tr||'')]||a==='throw'||a==='blit'&&taught.blit?'':(a==='blit'?W_[a].d:descOf(h))+' '}${out}`)}
 
 /* ---------- scanning: one system for menus and fights ---------- */
-function setScan(list,i=0){scan.list=list;scan.i=i;scan.loops=0;arrive(true)}
+function setScan(list,i=0){scan.list=list;scan.i=scan.from=i;scan.loops=0;scan.braked=scan.parked=scan.blank=false;if(canPark())rest(true);else arrive(true)}
+/* the hub's parking: the highlight rests until a press wakes it. Never while the robots are moving */
+const canPark=()=>HUB.on&&cfg.sw===1&&AID.parking!=='off'&&scan.list.length>1&&(menu?!menu.any:!cfg.time);
+function rest(park){scan.i=-1;scan.parked=park;scan.blank=!park;scan.dwell=scan.t=cfg.scan;scan.see=null;for(const b of $('#list').children)b.classList.remove('on');$('#pause').classList.remove('on');restSay();if(!park)speak('Park')}
+const restSay=()=>scan.parked?say('Parked','Press your switch to start.'):say('Park','Press now to rest the highlight here.');
+function brake(){scan.braked=!scan.braked;sfx.ok();if(scan.braked){say('Paused: '+(menu?menu.items[scan.i].n:$('#say b').textContent),'Space starts the highlight again. Enter picks this.');speak('Paused')}else if(menu)menuSay();else sayTarget()}
 function arrive(first){scan.dwell=cfg.scan*(first?1.5:1);scan.t=scan.dwell;scan.see=null;
-  if(menu){[...$('#list').children].forEach((b,i)=>{b.classList.toggle('on',i===scan.i);if(i===scan.i){try{b.focus({preventScroll:true})}catch(e){}b.scrollIntoView({block:'nearest'})}});if(menu.items.length>1)sfx.tick(scan.i)}
-  else{const e=scan.list[scan.i];$('#pause').classList.toggle('on',e==='menu');if(e&&e.st==='glitch')sfx.glint();else sfx.tick(scan.i);sayTarget()}}
+  if(menu){[...$('#list').children].forEach((b,i)=>{b.classList.toggle('on',i===scan.i);if(i===scan.i){try{b.focus({preventScroll:true})}catch(e){}b.scrollIntoView({block:'nearest'})}});if(menu.items.length>1)sfx.tick(scan.i);const it=menu.items[scan.i];if(it)speak((first?menuTalk():'')+itemTalk(it))}
+  else{const e=scan.list[scan.i];$('#pause').classList.toggle('on',e==='menu');if(e&&e.st==='glitch')sfx.glint();else sfx.tick(scan.i);sayTarget();speak((first?heartTalk():'')+$('#say b').textContent+'. '+$('#say span').textContent)}}
 const okT=e=>e==='dodge'?canDodge():e==='over'?run.over>=100:typeof e==='string'||(e&&!e.dead&&e.st!=='drop'&&e.st!=='fly'&&!(e.st==='glitch'&&twinUp(e)));
 function targets(){const l=live().filter(okT).sort((a,b)=>dist(a,hero)-dist(b,hero));if(canDodge())l.push('dodge');if(run.over>=100)l.push('over');if(cfg.sw===2||scan.loops>=2)l.push('menu');return l}
+function wrapRest(){ /* at the end of a loop: true if the highlight rests instead of going round again */
+  if(scan.blank){scan.blank=false;return false}
+  if(!autoScan()||!canPark())return false;
+  if(AID.parking==='auto'&&scan.loops>=AID.loops){scan.from=0;rest(true);return true}
+  if(AID.parking==='chosen'){rest(false);return true}
+  return false}
 function advance(){
-  if(menu){scan.i=(scan.i+1)%scan.list.length;arrive();return}
+  if(menu){if(scan.i+1>=scan.list.length){scan.loops++;if(wrapRest())return;scan.i=-1}else scan.blank=false;scan.i++;arrive();return}
   let i=scan.i+1;while(i<scan.list.length&&!okT(scan.list[i]))i++;
-  if(i>=scan.list.length){scan.loops++;scan.list=targets();i=0;if(!scan.list.length){mode='wait';return}}
+  if(i>=scan.list.length){scan.loops++;scan.list=targets();i=0;if(!scan.list.length){mode='wait';return}if(wrapRest())return}else scan.blank=false;
   scan.i=i;arrive()}
 function startPick(){scan.loops=0;if(!cfg.time)hero.evade=0;if(!live().some(okT)){mode='wait';return}mode='pick';setScan(targets());hud()}
-const autoScan=()=>cfg.sw===1||!!(menu&&menu.auto);
+const autoScan=()=>cfg.sw===1||!!(menu&&menu.auto&&(!HUB.on||menu.any)); /* the hub already knows how many switches there are */
+let lastH='',heardHp=null;const SEL={yellow:'',cyan:'#19e6ff',white:'#ffffff',pink:'#ff9ad5'};
+const AID={brake:true,wait:true,parking:'off',loops:2,solo:false,hc:false,big:false,sel:''},VO={rate:1,pitch:1,volume:1,voiceName:null,voiceIndex:0},TALK={until:0,id:0};
 let lone=0,loneN=0,kept=0,lastPress=-9;
-function rescue(){lone=0;kept=1;lastPress=performance.now()/1000+1.2;const was=menu;openMenu({h:'Only using one switch?',s:'Any switch works on this screen.',auto:1,items:[{n:'Change to one switch',f(){cfg.sw=1;save();hero&&!was?resume():titleMenu()}},{n:'Keep two switches',f(){hero&&!was?resume():hero?pauseMenu():titleMenu()}}]})}
-function press(n){
+function rescue(){lone=0;kept=1;lastPress=performance.now()/1000+1.2;const was=menu;openMenu({h:'Only using one switch?',s:'Any switch works on this screen.',auto:1,any:1,items:[{n:'Change to one switch',f(){AID.solo=true;cfg.sw=1;save();tellHub('sw');hero&&!was?resume():titleMenu()}},{n:'Keep two switches',f(){hero&&!was?resume():hero?pauseMenu():titleMenu()}}]})}
+function press(n,space){
   const now=performance.now()/1000;audio();if(now-lastPress<cfg.rep)return;lastPress=now;
   if(cfg.sw===2&&!(menu&&menu.auto)&&!kept&&(!menu||menu.pause)){lone=n===loneN?lone+1:1;loneN=n;if(lone>=15&&(menu||mode==='pick'))return rescue()}
+  if(autoScan()){
+    if(scan.parked){sfx.ok();scan.parked=false;scan.i=scan.from;arrive(true);if(menu)menuSay();return}
+    if(scan.blank){scan.from=0;rest(true);return}
+    if(space&&HUB.on&&AID.brake&&!AID.solo&&!(menu&&menu.any)&&scan.list.length>1&&(menu||mode==='pick')){brake();return}}
   if(!autoScan()&&n===1){if(menu||mode==='pick')advance();return}
   if(menu){const it=menu.items[scan.i];if(it){sfx.ok();it.f(it)}return}
   if(mode==='pick'){const e=scan.list[scan.i];if(okT(e)){$('#pause').classList.remove('on');act(e)}}}
 
 /* ---------- menus ---------- */
-function openMenu(m){menu=m;document.body.classList.add('inmenu');words=words.filter(w=>!w.big);mode='menu';$('#menu').hidden=false;$('#menu').className=m.title?'title':'';$('#mt').textContent=m.h;$('#ms').textContent=m.s||'';$('#ms').hidden=!m.s;$('#pic').hidden=!m.pic;$('#book').hidden=!m.book;$('#box').classList.toggle('wide',!!m.book);if(m.book)bookHtml(m.book);$('#pause').classList.remove('on');$('#box').scrollTop=0;drawItems();if(m.pic)drawPic();setScan(m.items,m.at||0);hud();say(m.say||'',m.say2||(m.items.length===1?'Press any switch to carry on.':autoScan()?'Press your switch when the one you want lights up.':'Switch 1 moves along. Switch 2 picks.'))}
+function openMenu(m){menu=m;document.body.classList.add('inmenu');words=words.filter(w=>!w.big);mode='menu';$('#menu').hidden=false;$('#menu').className=m.title?'title':'';$('#mt').textContent=m.h;$('#ms').textContent=m.s||'';$('#ms').hidden=!m.s;$('#pic').hidden=!m.pic;$('#book').hidden=!m.book;$('#box').classList.toggle('wide',!!m.book);if(m.book)bookHtml(m.book);$('#pause').classList.remove('on');$('#box').scrollTop=0;drawItems();fitBox();if(m.pic)drawPic();setScan(m.items,m.at||0);hud();if(scan.parked)restSay();else menuSay()}
+function menuSay(){const m=menu;say(m.say||'',m.say2||(m.items.length===1?'Press any switch to carry on.':autoScan()?(HUB.on&&AID.brake&&!AID.solo&&!m.any?'Enter picks the one that’s lit. Space pauses the highlight.':'Press your switch when the one you want lights up.'):'Switch 1 moves along. Switch 2 picks.'))}
 function drawItems(){$('#list').innerHTML='';menu.items.forEach((it,i)=>{const b=document.createElement('button');b.type='button';b.className='it';b.dataset.i=i;b.innerHTML=`<span>${it.n}${it.d?`<small>${it.d}</small>`:''}</span>${it.opt?`<em>${optText(it.opt)}</em>`:it.em?`<em>${it.em}</em>`:''}<u></u>`;
   if(it.heads){const w=document.createElement('div');w.className='hs';it.heads.forEach(h=>{const c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(artOf(h),0,0);w.append(c)});b.insertBefore(w,b.lastChild)}$('#list').append(b)})}
 function drawPic(){const c=$('#pic'),r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!r.width)return;c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d'),s=r.height/174*d;g.scale(s,s);g.translate(0,20);menu.pic(g,c.width/s,150)}
-function closeMenu(){menu=null;document.body.classList.remove('inmenu');resize();$('#menu').hidden=true;said=''}
-const optItem=(k,after)=>({n:OPT[k].label,opt:k,f(){optNext(k);const at=scan.i;after?after(at):0;if(k==='snd')audio()}});
+function closeMenu(){menu=null;document.body.classList.remove('inmenu');resize();$('#menu').hidden=true;said=lastH=''}
+const optItem=(k,after)=>({n:OPT[k].label,opt:k,f(){optNext(k);tellHub(k);const at=scan.i;after?after(at):0;if(k==='snd')audio()}});
 const goTitle=()=>{hero=null;run=null;titleMenu()};
 function titleMenu(){floorC=floorOf('City','#ffd52e');const sv=store.get('headswap-run'),mode2=sw=>()=>{cfg.sw=sw;save();diffMenu()};
-  const items=[{n:'Play with one switch',f:mode2(1)},{n:'Play with two switches',f:mode2(2)},{n:'How to play',f:()=>help(0,titleMenu)},{n:'Remix book',em:`${found()} of ${NSEC}`,f:()=>book(titleMenu)},{n:'Options',f:()=>options(titleMenu,0,1)}];
+  const items=[...(HUB.on?[{n:'Play',f:diffMenu}]:[{n:'Play with one switch',f:mode2(1)},{n:'Play with two switches',f:mode2(2)}]),{n:'How to play',f:()=>help(0,titleMenu)},{n:'Remix book',em:`${found()} of ${NSEC}`,f:()=>book(titleMenu)},{n:'Options',f:()=>options(titleMenu,0,1)},...exitItem()];
   if(sv&&sv.node)items.unshift({n:'Carry on',f(){run=sv;D=DIFF[run.diff];mods=run.mods;hero={hp:run.hp,head:{c:'blit',p:WHO[run.who].a,els:[],mix:0,n:0}};enter(run.node)}});
-  openMenu({title:1,h:'Headswap',s:'Punch robots. Rip their heads off. Wear them.',auto:1,at:sv&&sv.node?0:cfg.sw-1,say:'Any switch works here',say2:'Press when the one you want lights up. Switch 1 is Space. Switch 2 is Enter.',items})}
-function options(back,at=0,auto=0){const re=i=>options(back,i,auto);openMenu({h:'Options',at,auto,items:[...Object.keys(OPT).filter(k=>!(auto&&k==='sw')).map(k=>optItem(k,re)),{n:'Back',f:back}]})}
+  openMenu({title:1,h:'Headswap',s:'Punch robots. Rip their heads off. Wear them.',auto:1,at:sv&&sv.node||HUB.on?0:cfg.sw-1,...(HUB.on?{}:{say:'Any switch works here',say2:'Press when the one you want lights up. Switch 1 is Space. Switch 2 is Enter.'}),items})}
+function options(back,at=0,auto=0){const re=i=>options(back,i,auto);openMenu({h:'Options',at,auto,items:[...Object.keys(OPT).filter(k=>!(auto&&k==='sw'&&!HUB.on)).map(k=>optItem(k,re)),{n:'Back',f:back}]})}
 function diffMenu(){openMenu({h:'How hard?',at:cfg.diff,items:[...DIFF.map((d,i)=>({n:d.n,d:d.d+(cfg.best[i]?` Best score: ${cfg.best[i]}.`:''),f(){cfg.diff=i;save();whoMenu()}})),{n:'Back',f:titleMenu}]})}
 function whoMenu(){openMenu({h:'Who’s fighting?',at:cfg.who,items:[...WHO.map((w,i)=>({n:w.n,d:w.d,heads:[{c:'blit',p:w.a,who:1}].map(()=>WHOHEAD(i)),f(){cfg.who=i;save();newRun()}})),{n:'Back',f:diffMenu}]})}
 const WHOHEAD=i=>({c:'who'+i,p:WHO[i].a,els:[],mix:0,n:0});
@@ -253,7 +271,7 @@ function route(){
   const names=t=>[...new Set(t)].map(x=>KIND[x].n.toLowerCase()+'s').join(' and ').replace(/^./,c=>c.toUpperCase());
   openMenu({h:'Where next?',s:`${ACTS[run.act].n}. The boss is ${3-run.stop===1?'the next stop':'two stops away'}.`,items:[...o.map(n=>({...(n.type==='fight'?{n:n.th.n,d:`Fight. ${names(n.th.t)}. Win an upgrade.`}:n.type==='elite'?{n:n.th.n+', tougher',d:`Hard fight. ${names(n.th.t)}, plus a Champion. Win a rare upgrade.`}:n.type==='repair'?{n:'Repair shop',d:'No fight. Heal, or gain a heart.'}:n.type==='bench'?{n:'Remix bench',d:'No fight. Start the next one with a fused head.'}:{n:'Strange signal',d:'No fight. A gamble.'}),f:()=>enter(n)}))]})}
 function pauseMenu(at=0){const items=[{n:'Keep playing',f:resume},{n:'Your upgrades',f:build},{n:'Remix book',em:`${found()} of ${NSEC}`,f:()=>book(()=>pauseMenu(2),Math.max(0,BOOK.indexOf(hero.head.b||hero.head.c))*(innerWidth<=760||innerHeight<=600?2:1))},{n:'How to play',f:()=>help(0,()=>pauseMenu(3))},{n:'Options',f:()=>options(()=>pauseMenu(4))}];
-  if(run.tries>0)items.push({n:'Restart this fight',d:run.tries>50?'':`Uses a retry. You have ${run.tries}.`,f:retry});items.push({n:'Quit to title',d:'You can carry on from the start of this fight.',f:goTitle});openMenu({h:'Paused',pause:1,at,items})}
+  if(run.tries>0)items.push({n:'Restart this fight',d:run.tries>50?'':`Uses a retry. You have ${run.tries}.`,f:retry});items.push({n:'Quit to title',d:'You can carry on from the start of this fight.',f:goTitle},...exitItem());openMenu({h:'Paused',pause:1,at,items})}
 function build(){const c={};run.got.forEach(n=>c[n]=(c[n]||0)+1);const l=Object.keys(c);openMenu({h:'Your upgrades',s:l.length?l.map(n=>`${n}${c[n]>1?' ×'+c[n]:''}: ${UPS.find(u=>u.n===n).d}`).join('\n'):'None yet. Win a fight to get one.',items:[{n:'Back',f:()=>pauseMenu(1)}]})}
 function resume(){closeMenu();startPick();hud()}
 function retry(){if(run.tries<50)run.tries--;Object.assign(mods,snap.mods);run.score=snap.score;run.over=snap.over;hero.hp=run.max;fight(run.node)}
@@ -275,11 +293,11 @@ function tick(dt){
     if(!queue.length&&!alive().length&&!busy()){clearT+=dt;mode='wait';if(clearT>.9){won();return}}
     else if(mode==='wait'&&opening<=0&&live().length&&!busy()&&!words.some(w=>w.big)&&!foes.some(e=>e.st==='drop'))startPick();
     if(opening>0&&!queue.length)opening=0;
-    if(mode==='pick'&&!okT(scan.list[scan.i]))advance();
+    if(mode==='pick'&&scan.i>=0&&!okT(scan.list[scan.i]))advance();
     if($('#score').textContent!==String(run.score))$('#score').textContent=run.score;
     if($('#over i')&&run.over!==hero.ov){hero.ov=run.over;hud()}
     if(mode==='wait'&&!menu)say(clearT?'Clear!':'Here they come','')}
-  if(autoScan()&&(menu?menu.items.length>1:mode==='pick')){scan.t-=dt;if(menu){const u=$('.it.on u');if(u)u.style.transform=`scaleX(${clamp(1-scan.t/scan.dwell,0,1)})`}if(scan.t<=0)advance()}}
+  if(autoScan()&&(menu?menu.items.length>1:mode==='pick')&&!scan.parked&&!scan.braked&&!waiting()){scan.t-=dt;if(menu){const u=$('.it.on u');if(u)u.style.transform=`scaleX(${clamp(1-scan.t/scan.dwell,0,1)})`}if(scan.t<=0)advance()}}
 function frame(t){requestAnimationFrame(frame);const dt=Math.min(.034,(t-last)/1000||0);last=t;pads();if(!(window.HS&&HS.manual)){tick(dt);render()}}
 
 /* ---------- input ---------- */
@@ -287,7 +305,7 @@ addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||/^(Tab|Shift|Control|Alt|Meta|F\d+|CapsLock|Audio.*|Volume.*)$/.test(e.key))return;
   e.preventDefault();if(e.repeat)return;
   if(e.key==='Escape'){audio();if(!menu&&hero)pauseMenu();return}
-  press(/^(Enter|2|ArrowRight|ArrowDown)$/.test(e.key)?2:1)});
+  press(/^(Enter|2|ArrowRight|ArrowDown)$/.test(e.key)?2:1,e.key===' ')});
 addEventListener('contextmenu',e=>e.preventDefault());
 let moved=-9e9,mx=0,my=0;
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&Math.hypot(e.clientX-mx,e.clientY-my)>4){moved=performance.now();mx=e.clientX;my=e.clientY}});
@@ -299,6 +317,51 @@ const padWas={};
 function pads(){let l=[];try{l=navigator.getGamepads?navigator.getGamepads():[]}catch(e){}for(const p of l){if(!p)continue;p.buttons.forEach((b,i)=>{const k=p.index+':'+i;if(b.pressed&&!padWas[k])press(i%2?2:1);padWas[k]=b.pressed})}}
 addEventListener('blur',()=>{if(!menu&&hero&&cfg.time)pauseMenu()});
 
-resize();titleMenu();try{window.focus()}catch(e){}
+/* ---------- speech: reads out what's lit. New speech always cuts off the old ---------- */
+function speak(t){const s=window.speechSynthesis;if(!cfg.talk||!s||!window.SpeechSynthesisUtterance)return;hush();
+  const id=TALK.id,u=new SpeechSynthesisUtterance(t.replace(/\?\?\?/g,'Not found yet:').replace(/\s*\n\s*/g,' ').replace(/([.!?:])\.(?=\s|$)/g,'$1').trim()),all=s.getVoices(),en=all.filter(v=>/^en([-_]|$)/i.test(v.lang)),l=en.length?en:all,v=l.find(x=>x.name===VO.voiceName)||l[VO.voiceIndex]||l[0];
+  if(v)u.voice=v;u.rate=VO.rate;u.pitch=VO.pitch;u.volume=VO.volume;u.onend=u.onerror=()=>{if(id===TALK.id)TALK.until=0};
+  TALK.until=performance.now()+Math.min(30000,1500+u.text.length*85/VO.rate);try{s.speak(u)}catch(e){TALK.until=0}}
+function hush(){TALK.id++;TALK.until=0;try{speechSynthesis.cancel()}catch(e){}}
+const waiting=()=>AID.wait&&(menu||!cfg.time)&&performance.now()<TALK.until; /* the highlight waits for speech, unless the robots don't */
+const itemTalk=it=>[it.n,it.opt?optText(it.opt):it.em,it.d].filter(Boolean).join('. ')+'.';
+const menuTalk=()=>{const m=menu;if(m.h===lastH)return'';lastH=m.h;return[m.h,m.s,m.book?[...document.querySelectorAll('#book p')].map(p=>p.textContent).join('. '):''].filter(Boolean).join('. ')+'. '};
+const heartTalk=()=>{if(!hero||hero.hp===heardHp)return'';heardHp=hero.hp;const w=Math.floor(hero.hp),n=(w||'')+(hero.hp%1?(w?' and a half':'Half a'):'');return n+(hero.hp>1?' hearts. ':' heart. ')};
+addEventListener('pagehide',hush);
+
+/* ---------- the hub's settings. One is used when it changes on the hub, so a choice made in this game lasts until then ---------- */
+function took(k,v,ok,f){if(!ok||cfg.hub[k]===v)return false;const was=cfg.hub[k];cfg.hub[k]=v;f(v,was);save();return true}
+function tellHub(k){if(k==='talk'&&!cfg.talk)hush();if(!HUB.on)return;const ms=Math.round(cfg[k]*1000);
+  if(k==='sw'){cfg.hub.autoScan=cfg.sw===1;HUB.tellScan({autoScan:cfg.sw===1})}
+  else if(k==='scan'&&[1000,2000,3000,4000,5000].includes(ms)){cfg.hub.scanInterval=ms;HUB.tellScan({scanInterval:ms})}
+  else if(k==='rep'&&[50,100,200,300].includes(ms)){cfg.hub.inputSensitivity=ms;HUB.tellScan({inputSensitivity:ms})}
+  else if(k==='talk'){cfg.hub.ttsEnabled=!!cfg.talk;HUB.tellVoice({ttsEnabled:!!cfg.talk})}
+  else return;save()}
+const fromHub={
+  scan(p){const was=JSON.stringify(AID);
+    if(typeof p.spaceBrake==='boolean')AID.brake=p.spaceBrake;if(typeof p.waitForSpeech==='boolean')AID.wait=p.waitForSpeech;
+    if(['off','chosen','auto'].includes(p.parking))AID.parking=p.parking;if([1,2,3].includes(p.loopsBeforeParking))AID.loops=p.loopsBeforeParking;
+    const a=took('autoScan',p.autoScan,typeof p.autoScan==='boolean',v=>cfg.sw=v?1:2),b=took('scanInterval',p.scanInterval,[1000,2000,3000,4000,5000].includes(p.scanInterval),v=>cfg.scan=v/1000),
+      c=took('inputSensitivity',p.inputSensitivity,[50,100,200,300].includes(p.inputSensitivity),v=>cfg.rep=v/1000);
+    return a||b||c||was!==JSON.stringify(AID)},
+  voice(p){for(const[k,a,b]of[['rate',.5,2],['pitch',0,2],['volume',0,1]])if(typeof p[k]==='number'&&p[k]>=a&&p[k]<=b)VO[k]=p[k];
+    if(p.voiceName===null||typeof p.voiceName==='string')VO.voiceName=p.voiceName;if(Number.isInteger(p.voiceIndex)&&p.voiceIndex>=0)VO.voiceIndex=p.voiceIndex;
+    return took('ttsEnabled',p.ttsEnabled,typeof p.ttsEnabled==='boolean',v=>{cfg.talk=v?1:0;if(!v)hush()})},
+  display(p){const was=JSON.stringify(AID);if(typeof p.highContrast==='boolean')AID.hc=p.highContrast;if(typeof p.largeText==='boolean')AID.big=p.largeText;
+    if(p.highlight in SEL)AID.sel=SEL[p.highlight];
+    const m=took('reducedMotion',p.reducedMotion,typeof p.reducedMotion==='boolean',(v,old)=>{if(v)cfg.fx=0;else if(old)cfg.fx=1});
+    document.body.classList.toggle('hc',AID.hc);document.body.classList.toggle('big',AID.big);document.body.style.setProperty('--sel',AID.sel||'var(--hot)');
+    return m||was!==JSON.stringify(AID)},
+  changed(){resize();if(menu&&menu.title)titleMenu();else if(menu){const at=Math.max(0,scan.i);drawItems();fitBox();if(menu.pic)drawPic();setScan(menu.items,at);if(!scan.parked){said='';menuSay()}}else{said='';fitSay();if(mode==='pick')setScan(targets())}}};
+const exitItem=()=>HUB.on?[{n:'Exit to hub',f(){hush();HUB.exit()}}]:[];
+/* large text: the biggest size that still fits without scrolling */
+const SIZES=[1.35,1.25,1.15,1.08,1];
+function fitBox(){const b=$('#box'),over=()=>b.scrollHeight>b.clientHeight+1;b.style.zoom='';b.classList.remove('two','tight');if(!menu)return;
+  if(!menu.title){if(over()&&menu.items.length>5&&innerWidth>760)b.classList.add('two');if(over())b.classList.add('tight')} /* long menus go into two columns, or closer together, rather than scroll */
+  if(!AID.big)return;const m=$('#menu').getBoundingClientRect();for(const z of SIZES){b.style.zoom=z;const r=b.getBoundingClientRect();if(b.scrollHeight<=b.clientHeight+1&&r.top>=m.top-1&&r.bottom<=m.bottom+1&&r.right<=m.right+1)return}}
+function fitSay(){const s=$('#say');s.style.zoom='';if(!AID.big)return;const p=$('#panel').getBoundingClientRect();for(const z of SIZES){s.style.zoom=z;const r=s.getBoundingClientRect();if(r.bottom<=p.bottom-2&&r.top>=p.top+2&&r.right<=p.right+1)return}}
+addEventListener('resize',()=>{fitBox();fitSay()});
+
+HUB.start(fromHub);resize();titleMenu();try{window.focus()}catch(e){}
 requestAnimationFrame(frame);
-if(location.hash==='#test')window.HS={SEC,TR,SHOW,fuse,nameOf,descOf,plan,tricksOf,book,turn,wear,cfg,W_,KIND,ACTS,UPS,scan,press,tick,render,foretell,actionFor,rel,enter,fight,headOf,newRun,startPick,hud,drawPic,help,cards,route,won,openMenu,get s(){return{mode,menu,hero,run,foes,fx,mods,W,Hh,queue,D,words,opening,budget,actT}},set(k,v){if(k==='mode')mode=v;if(k==='queue')queue=v},spawn,noDebounce(){lastPress=-9}};
+if(location.hash==='#test')window.HS={SEC,TR,SHOW,fuse,nameOf,descOf,plan,tricksOf,book,turn,wear,cfg,W_,KIND,ACTS,UPS,scan,press,tick,render,foretell,actionFor,rel,enter,fight,headOf,newRun,startPick,hud,drawPic,help,cards,route,won,openMenu,get s(){return{mode,menu,hero,run,foes,fx,mods,W,Hh,queue,D,words,opening,budget,actT}},set(k,v){if(k==='mode')mode=v;if(k==='queue')queue=v},spawn,noDebounce(){lastPress=-9},HUB,AID};

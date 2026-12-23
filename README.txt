@@ -8,6 +8,7 @@ WHAT'S HERE
 headswap.html                The game. This one file is all you need to play or share.
 blitmap-remix-example.png    The early picture of how Blitmap remixing works.
 headswap-source/             The code, for changing the game.
+  hub.js                     Links to the Switch Game Hub
   a.js                       Robots, heads, attacks, remixes, difficulty
   b.js                       Switches, menus, help, Remix book, saving
   head.html                  Page layout and styling

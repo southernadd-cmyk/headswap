@@ -4,7 +4,8 @@ A one-switch or two-switch brawler for the Switch Game Hub. Punch robots, rip th
 
 - Play: https://southernadd-cmyk.github.io/headswap/ (or open `headswap.html` in a browser)
 - Rebuild after changing `headswap-source`: `python headswap-source/build.py`
-- Test: `python -m unittest discover -s tests` (the simulated players are in `headswap-source/tests`)
+- Test: `python -m unittest discover -s tests` (needs playwright; the simulated players are in `headswap-source/tests`)
+- `headswap-source/hub.js` links the game to the hub: its scan, voice and display settings, a save for each player, and Exit. `tests/test_hub.py` plays the game inside a pretend hub.
 - `cover.webp` is made by `python tools/build_cover.py`.
 - [README.txt](README.txt) explains each game file and the controls. Art and fonts: [CREDITS.md](CREDITS.md).
 

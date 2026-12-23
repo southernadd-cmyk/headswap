@@ -1,22 +1,22 @@
-'use strict';
 const ART=__ART__;
 const $=q=>document.querySelector(q), TAU=Math.PI*2, INK='#15120f';
 const rnd=(a=1,b=0)=>b+Math.random()*(a-b), pick=a=>a[Math.random()*a.length|0], clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), ang=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
 const shuffle=a=>{a=a.slice();for(let i=a.length;i--;){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const store={get(k){if(!HUB.canSave)return null;k=HUB.key(k);try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){if(!HUB.canSave)return;k=HUB.key(k);try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 /* ---------- settings ---------- */
 const OPT={
   sw:{label:'Switches',v:[1,2],t:['One','Two']},
   time:{label:'Time',v:[0,.25,1],t:['Stops while you pick','Slows while you pick','Never stops']},
   scan:{label:'Arrow speed',v:[5,4,3,2,1.5,1,.7],t:['5 seconds','4 seconds','3 seconds','2 seconds','1.5 seconds','1 second','0.7 seconds']},
-  rep:{label:'Ignore repeat presses',v:[.1,.3,.6,1,2],t:['Off','0.3 seconds','0.6 seconds','1 second','2 seconds']},
+  rep:{label:'Ignore repeat presses',v:[.05,.1,.2,.3,.6,1,2],t:['Off','0.1 seconds','0.2 seconds','0.3 seconds','0.6 seconds','1 second','2 seconds']},
   hurt:{label:'Damage you take',v:[1,.5,0],t:['Normal','Half','None']},
   fx:{label:'Shake and effects',v:[1,0],t:['Full','Calm']},
-  snd:{label:'Sound',v:[1,0],t:['On','Off']}
+  snd:{label:'Sound',v:[1,0],t:['On','Off']},
+  talk:{label:'Speech',v:[1,0],t:['On','Off']}
 };
-const cfg={sw:1,time:0,scan:2,rep:.3,hurt:1,fx:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1,snd:1,diff:1,who:0,seen:{},best:{},found:{},v:3};
+const cfg={sw:1,time:0,scan:2,rep:.3,hurt:1,fx:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1,snd:1,talk:0,hub:{},diff:1,who:0,seen:{},best:{},found:{},v:3};
 {const s=store.get('headswap')||{};if(s.v!==3&&s.seen)delete s.seen.remix;Object.assign(cfg,s,{v:3,found:s.found||{}})} /* the Remix card changed, so show it again */
 const save=()=>store.set('headswap',cfg);
 const optText=k=>OPT[k].t[Math.max(0,OPT[k].v.indexOf(cfg[k]))];
@@ -226,7 +226,7 @@ const live=()=>foes.filter(e=>!e.dead&&e.st!=='drop');
 const others=e=>live().filter(f=>f!==e).sort((a,b)=>dist(a,e)-dist(b,e));
 const fit=e=>others(e).filter(f=>f.st!=='glitch');
 const word=(x,y,t,c='#fff',s=34)=>words.push({x:clamp(x,90,W-90),y:Math.max(60,y),t,c,s,l:0,d:.95});
-const banner=(t,s)=>words.push({big:1,t,sub:s,l:0,d:1.9});
+const banner=(t,s)=>{words.push({big:1,t,sub:s,l:0,d:1.9});speak(t+'. '+s)};
 const kick=n=>{if(cfg.fx)shake=Math.max(shake,n)};
 const charge=n=>{run.over=Math.min(100,run.over+n*(mods.clock?2:1))};
 const bare=()=>({c:'blit',p:WHO[run.who].a,els:[],mix:0,n:0});
