@@ -117,6 +117,23 @@ class Hub(unittest.TestCase):
         n = g.evaluate("heard.length"); pg.evaluate("send('narbe-voice-settings',{ttsEnabled:false})"); pg.wait_for_timeout(100)
         g.evaluate("HS.help(0,()=>{})"); self.assertEqual(g.evaluate("heard.length"), n)
 
+    def test_achievements(self):
+        listed = json.loads((ROOT / 'hub.config.json').read_text(encoding='utf8'))['achievements']
+        pg, g = self.open(); got = lambda: pg.evaluate("got.filter(m=>(m.type||'').startsWith('hub-achievement')).map(m=>m.achievementId||m.eventId+':'+m.occurrenceId)")
+        g.evaluate(SEEN + "HS.manual=true;HS.newRun()"); self.assertEqual(got(), [])
+        # An ordinary remix, then a secret one, worn as if just ripped
+        g.evaluate("(()=>{const S=Object.keys(HS.SEC),[a,b]=S[0].split('+'),h=HS.s.hero;h.head=HS.headOf(a,'fire');h.head.n=3;HS.wear(HS.headOf(b,'fire'))})()"); pg.wait_for_timeout(100)
+        name = g.evaluate("HS.s.hero.head.c"); self.assertEqual(got(), ['first-remix', 'secret-remix:' + name])
+        for act, boss in enumerate(('cool-cat', 'eye-and-ear', 'dead-air')):
+            pg.evaluate('got.length=0'); g.evaluate("a=>{const r=HS.s.run;r.act=a;r.diff=a;r.node={type:'boss'};HS.won()}", act); pg.wait_for_timeout(100)
+            self.assertEqual(got(), [boss] + (['hard-to-beat'] if act == 2 else []))
+        self.assertEqual(listed[-1]['progress']['target'], g.evaluate('Object.keys(HS.SEC).length'))
+        ids = [a['id'] for a in listed]; self.assertEqual(len(set(ids)), 8)
+        for i in ('first-rip', 'first-remix', 'cool-cat', 'eye-and-ear', 'dead-air', 'hard-to-beat'): self.assertIn(i, ids)
+        # What this player found before counts when they come back; a launch without a player sends nothing
+        pg, g = self.open(ctx=pg.context); pg.wait_for_timeout(100); self.assertEqual(got(), ['secret-remix:' + name])
+        pg, g = self.open(query=''); g.evaluate(SEEN + "HS.manual=true;HS.newRun();HS.s.run.node={type:'boss'};HS.won()"); pg.wait_for_timeout(100); self.assertEqual(got(), [])
+
     def test_parking(self):
         pg, g = self.open(dict(parking='auto', loopsBeforeParking=1), dict(ttsEnabled=False)); g.evaluate('HS.manual=true')
         self.assertEqual(g.evaluate('[HS.scan.parked,document.querySelectorAll(".it.on").length]'), [True, 0])

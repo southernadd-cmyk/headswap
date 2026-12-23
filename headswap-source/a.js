@@ -423,13 +423,13 @@ function homing(p,i,h,n,size,sp,cat){let a=ang(hero,p.f)+(n-2)*.5;const f=p.f;fx
 function puddle(x,y,c){let age=0,tk=0;fx.push({t:0,step(dt,ed){this.t+=dt;age+=ed;tk+=ed;if(tk>=1){tk-=1;live().forEach(f=>{if(dist(f,{x,y})<54&&f.pud!==actId&&f.st!=='glitch'){f.pud=actId;hit(f,1,{soft:1,k:0})}})}return age<2},under(g){const s=Math.min(1,this.t*7)*(age>1.7?(2-age)/.3:1);g.fillStyle=INK;g.beginPath();g.ellipse(x,y,50*s,34*s,0,0,TAU);g.fill();g.fillStyle=c[0];g.beginPath();g.ellipse(x,y,44*s,29*s,0,0,TAU);g.fill();g.fillStyle=c[1];g.beginPath();g.ellipse(x-6,y-2,24*s,14*s,0,0,TAU);g.fill()}})}
 function throwHead(h,e){sfx.whoosh();const to={x:e.x,y:e.y};lob(hero.x,hero.y,130,to,.38,(g,t)=>{g.rotate(t*13);tv(g,h,.9,{acc:'ant'})},(x,y)=>{shards(x,y,30,h,1.2);const v=area(to,140+mods.bomb);puff(x,y,20,(140+mods.bomb)*.95,'#ff8a1f');kick(12);sfx.boom();v.forEach(f=>hit(f,calc(3+mods.bombd,h,f),{els:h.els,from:to,k:300,pierce:1}));word(x,y-120,'Kaboom!','#ffe21f',42)})}
 function wear(h,from){const old=hero.head,remix=old.c!=='blit'&&old.n>0&&from!=='loot';
-  hero.head=remix?fuse(old,h):{...h,n:from==='loot'?h.n:chargesFor(h.c)};hero.pop=.35;remix?sfx.remix():sfx.rip();if(remix)run.remixed++;const c=hero.head.c,s=remix&&W_[c].sec;
-  if(s){run.secrets=(run.secrets||0)+1;run.score+=300;if(!cfg.found[c]){cfg.found[c]=1;save();banner(W_[c].n+'!','Secret remix. '+W_[c].d);return}}
+  hero.head=remix?fuse(old,h):{...h,n:from==='loot'?h.n:chargesFor(h.c)};hero.pop=.35;remix?sfx.remix():sfx.rip();if(remix){run.remixed++;HUB.award('first-remix')}const c=hero.head.c,s=remix&&W_[c].sec;
+  if(s){HUB.secret(c);run.secrets=(run.secrets||0)+1;run.score+=300;if(!cfg.found[c]){cfg.found[c]=1;save();banner(W_[c].n+'!','Secret remix. '+W_[c].d);return}}
   word(hero.x,hero.y-215,remix?nameOf(hero.head)+'!':'Rip!','#ffe21f',s?50:remix?38:46)}
 function ripHead(e){const p=beside(e),old=hero.head,q=oldHead(e);dashTo(p.x,p.y,.22,()=>{
   if(e.boss){e.dead=1;run.score+=1500;shards(e.x,e.y,150*e.s,e.head,3);for(let i=0;i<6;i++)puff(e.x+rnd(120,-120),e.y,rnd(300),90,pick(['#ffe21f','#ff8a1f','#fff']));kick(18);sfx.rip();sfx.boom();word(e.x,e.y-190*e.s,'Ripped!','#ffe21f',64);run.ripped++;return}
   hero.punch=.3;takeHead(e);if(q)throwHead(old,q);hud()})}
-function takeHead(e){run.ripped++;e.dead=1;chain++;run.score+=150*Math.min(chain,9);charge(12);puff(e.x,e.y,60*e.s,70,'#ffe21f');kick(9);
+function takeHead(e){HUB.award('first-rip');run.ripped++;e.dead=1;chain++;run.score+=150*Math.min(chain,9);charge(12);puff(e.x,e.y,60*e.s,70,'#ffe21f');kick(9);
   bits.push(...[...Array(10)].map(()=>({x:e.x,y:e.y,z:80*e.s,vx:rnd(260,-260),vy:rnd(120,-120),vz:rnd(420,160),c:pick([e.look.coat,e.look.pants,'#8b98a5']),s:rnd(15,8),l:1.1})));
   wear(e.head,e.loot?'loot':'');if(mods.juice)heal(.5);if(mods.shock)others(e).forEach(f=>{if(dist(f,e)<170)hit(f,2,{from:e,soft:1,push:420})});hud()}
 const threats=()=>live().some(e=>!e.turned&&(e.st==='wind'||e.st==='aim'))||fx.some(f=>f.shot);
