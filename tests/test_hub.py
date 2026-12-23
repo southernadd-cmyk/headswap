@@ -134,6 +134,32 @@ class Hub(unittest.TestCase):
         pg, g = self.open(ctx=pg.context); pg.wait_for_timeout(100); self.assertEqual(got(), ['secret-remix:' + name])
         pg, g = self.open(query=''); g.evaluate(SEEN + "HS.manual=true;HS.newRun();HS.s.run.node={type:'boss'};HS.won()"); pg.wait_for_timeout(100); self.assertEqual(got(), [])
 
+    def lend(self, pg, on=True):
+        """The hub's enhanced voice, as in its app.js: refused while off, and a new line or cancel() ends the old one."""
+        pg.evaluate("""on=>{window.hv={on,lines:[],cancels:0,cur:null};const drop=()=>{const c=hv.cur;hv.cur=null;if(c)c('cancelled')};
+          window.SwitchHubSpeech={version:1,speak(w,t,d){if(!hv.on||w!==f.contentWindow)return false;drop();hv.lines.push(t);hv.cur=d;return true},
+          cancel(w){if(w!==f.contentWindow||!hv.cur)return false;hv.cancels++;drop();return true}}}""", on)
+
+    def test_the_hubs_enhanced_voice(self):
+        pg, g = self.open(); g.evaluate("HS.manual=true;speechSynthesis.cur.onend();heard.length=0"); self.lend(pg)
+        g.evaluate(TICK, 5); self.assertEqual(pg.evaluate("hv.lines"), ['How to play.']); self.assertEqual(g.evaluate("heard.length"), 0)
+        g.evaluate(TICK, 9); self.assertEqual(g.evaluate('HS.scan.i'), 1)               # waits while the hub reads
+        pg.evaluate("(()=>{const d=hv.cur;hv.cur=null;d('ended')})()"); g.evaluate(TICK, 4); self.assertEqual(g.evaluate('HS.scan.i'), 2)
+        g.evaluate("HS.help(0,()=>{})"); self.assertEqual(pg.evaluate("hv.cancels"), 1)  # a new line stops the old one
+        pg.evaluate("send('narbe-voice-settings',{ttsEnabled:false})"); pg.wait_for_timeout(100)
+        self.assertEqual(pg.evaluate("[hv.cancels,hv.cur]"), [2, None]); n = pg.evaluate("hv.lines.length")
+        g.evaluate("HS.help(1,()=>{})"); self.assertEqual([pg.evaluate("hv.lines.length"), g.evaluate("heard.length")], [n, 0])
+
+    def test_leaving_stops_the_hubs_voice(self):
+        pg, g = self.open(); self.lend(pg); g.evaluate("HS.help(0,()=>{})"); self.assertTrue(pg.evaluate("!!hv.cur"))
+        g.evaluate("dispatchEvent(new Event('pagehide'))"); self.assertEqual(pg.evaluate("[hv.cancels,hv.cur]"), [1, None])
+
+    def test_the_browser_speaks_when_the_hub_voice_cannot(self):
+        for name, change in (('off', 'hv.on=false'), ('missing', 'delete window.SwitchHubSpeech'), ('newer', 'SwitchHubSpeech.version=2'), ('broken', "SwitchHubSpeech.speak=()=>{throw Error('broken')};0")):
+            with self.subTest(name):
+                pg, g = self.open(); self.lend(pg); pg.evaluate(change); g.evaluate("heard.length=0;HS.help(0,()=>{})")
+                self.assertEqual([g.evaluate("heard.length"), pg.evaluate("hv.lines")], [1, []]); pg.context.close()
+
     def test_parking(self):
         pg, g = self.open(dict(parking='auto', loopsBeforeParking=1), dict(ttsEnabled=False)); g.evaluate('HS.manual=true')
         self.assertEqual(g.evaluate('[HS.scan.parked,document.querySelectorAll(".it.on").length]'), [True, 0])
