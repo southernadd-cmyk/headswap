@@ -150,6 +150,16 @@ class Hub(unittest.TestCase):
         self.assertEqual(pg.evaluate("[hv.cancels,hv.cur]"), [2, None]); n = pg.evaluate("hv.lines.length")
         g.evaluate("HS.help(1,()=>{})"); self.assertEqual([pg.evaluate("hv.lines.length"), g.evaluate("heard.length")], [n, 0])
 
+    def test_a_fight_waits_for_its_banner(self):
+        start = SEEN + "HS.manual=true;HS.newRun()"; mode = lambda: g.evaluate('HS.s.mode')
+        pg, g = self.open(); self.lend(pg); g.evaluate(start); g.evaluate(TICK, 6)
+        self.assertEqual(pg.evaluate("hv.lines.at(-1)"), 'First contact. Caelum streets'); self.assertEqual(mode(), 'wait')
+        pg.evaluate("(()=>{const d=hv.cur;hv.cur=null;d('ended')})()"); g.evaluate(TICK, .1); self.assertEqual(mode(), 'pick')
+        self.assertRegex(pg.evaluate("hv.lines.at(-1)"), 'Punch')
+        g.evaluate(start); g.evaluate(TICK, 9); self.assertEqual(mode(), 'pick')          # a voice that never ends can't hold the game up
+        for scan, voice in (dict(waitForSpeech=False), {}), ({}, dict(ttsEnabled=False)):  # nothing to wait for
+            pg, g = self.open(scan, voice); self.lend(pg); g.evaluate(start); g.evaluate(TICK, 6); self.assertEqual(mode(), 'pick')
+
     def test_leaving_stops_the_hubs_voice(self):
         pg, g = self.open(); self.lend(pg); g.evaluate("HS.help(0,()=>{})"); self.assertTrue(pg.evaluate("!!hv.cur"))
         g.evaluate("dispatchEvent(new Event('pagehide'))"); self.assertEqual(pg.evaluate("[hv.cancels,hv.cur]"), [1, None])

@@ -291,7 +291,7 @@ function tick(dt){
     if(hero.hp<=0&&!busy()){down();return}
     if(mode==='act'&&!busy()&&actT>(cfg.time?.8:.3)&&(cfg.time||budget<=0)||actT>5)mode==='act'&&(mode='wait');
     if(!queue.length&&!alive().length&&!busy()){clearT+=dt;mode='wait';if(clearT>.9){won();return}}
-    else if(mode==='wait'&&opening<=0&&live().length&&!busy()&&!words.some(w=>w.big)&&!foes.some(e=>e.st==='drop'))startPick();
+    else if(mode==='wait'&&opening<=0&&live().length&&!busy()&&!words.some(w=>w.big)&&!reading()&&!foes.some(e=>e.st==='drop'))startPick();
     if(opening>0&&!queue.length)opening=0;
     if(mode==='pick'&&scan.i>=0&&!okT(scan.list[scan.i]))advance();
     if($('#score').textContent!==String(run.score))$('#score').textContent=run.score;
@@ -332,6 +332,7 @@ function speak(t){if(!cfg.talk)return;hush();t=t.replace(/\?\?\?/g,'Not found ye
   TALK.until=performance.now()+Math.min(30000,1500+u.text.length*85/VO.rate);try{s.speak(u)}catch(e){TALK.until=0}}
 function hush(){TALK.id++;TALK.until=0;if(lent){const s=lent;lent=null;try{s.cancel(window)}catch(e){}}try{speechSynthesis.cancel()}catch(e){}}
 const waiting=()=>AID.wait&&(menu||!cfg.time)&&performance.now()<TALK.until; /* the highlight waits for speech, unless the robots don't */
+const reading=()=>waiting()&&TALK.id===TALK.banner&&T<TALK.by; /* a banner is heard to its end before the turn starts, for eight seconds at most */
 const itemTalk=it=>[it.n,it.opt?optText(it.opt):it.em,it.d].filter(Boolean).join('. ')+'.';
 const menuTalk=()=>{const m=menu;if(m.h===lastH)return'';lastH=m.h;return[m.h,m.s,m.book?[...document.querySelectorAll('#book p')].map(p=>p.textContent).join('. '):''].filter(Boolean).join('. ')+'. '};
 const heartTalk=()=>{if(!hero||hero.hp===heardHp)return'';heardHp=hero.hp;const w=Math.floor(hero.hp),n=(w||'')+(hero.hp%1?(w?' and a half':'Half a'):'');return n+(hero.hp>1?' hearts. ':' heart. ')};

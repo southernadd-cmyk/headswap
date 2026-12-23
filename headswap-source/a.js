@@ -226,7 +226,7 @@ const live=()=>foes.filter(e=>!e.dead&&e.st!=='drop');
 const others=e=>live().filter(f=>f!==e).sort((a,b)=>dist(a,e)-dist(b,e));
 const fit=e=>others(e).filter(f=>f.st!=='glitch');
 const word=(x,y,t,c='#fff',s=34)=>words.push({x:clamp(x,90,W-90),y:Math.max(60,y),t,c,s,l:0,d:.95});
-const banner=(t,s)=>{words.push({big:1,t,sub:s,l:0,d:1.9});speak(t+'. '+s)};
+const banner=(t,s)=>{words.push({big:1,t,sub:s,l:0,d:1.9});speak(t+'. '+s);TALK.banner=TALK.id;TALK.by=T+8};
 const kick=n=>{if(cfg.fx)shake=Math.max(shake,n)};
 const charge=n=>{run.over=Math.min(100,run.over+n*(mods.clock?2:1))};
 const bare=()=>({c:'blit',p:WHO[run.who].a,els:[],mix:0,n:0});
