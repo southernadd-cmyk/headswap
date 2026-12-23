@@ -26,5 +26,5 @@ with sync_playwright() as p:
     def shot(w, h, html, name):
         pg = b.new_page(viewport={'width': w, 'height': h}); pg.set_content('<style>body{margin:0;overflow:hidden}img{display:block}</style>' + html); pg.wait_for_timeout(200); pg.screenshot(path=str(root / name)); pg.close()
     shot(180, 180, f'<body style="background:#ffc21a"><img width=180 height=180 src="{data("image/svg+xml", svg.encode())}">', 'apple-touch-icon.png')
-    shot(1200, 630, f'<img width=1200 height=675 style="margin-top:-12px" src="{data("image/webp", (root / "cover.webp").read_bytes())}">', 'share.png')
+    shot(1200, 630, f'<img width=1200 height=675 style="margin-top:-45px" src="{data("image/webp", (root / "cover.webp").read_bytes())}">', 'share.png')
     b.close()
