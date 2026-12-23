@@ -8,5 +8,15 @@
   "image": "cover.webp",
   "standalone": true,
   "profileSaves": 1,
-  "hubs": { "switch": true, "benny": false }
+  "hubs": { "switch": true, "benny": false },
+  "achievements": [
+    {"id": "first-rip", "title": "Heads Up", "description": "Rip off a robot’s head and wear it."},
+    {"id": "first-remix", "title": "Two Heads Are Better", "description": "Make a remix."},
+    {"id": "secret-recipe", "title": "Secret Recipe", "description": "Find a secret remix.", "progress": {"event": "secret-remix", "target": 1}},
+    {"id": "cool-cat", "title": "Cool Cat Is Scrap", "description": "Beat Cool Cat."},
+    {"id": "eye-and-ear", "title": "Seen and Heard", "description": "Beat Eye and Ear."},
+    {"id": "dead-air", "title": "Off the Air", "description": "Beat Dead Air."},
+    {"id": "hard-to-beat", "title": "Hard to Beat", "description": "Beat Dead Air on Hard or Brutal."},
+    {"id": "remix-book", "title": "The Whole Remix Book", "description": "Find every secret remix.", "progress": {"event": "secret-remix", "target": 26}}
+  ]
 }

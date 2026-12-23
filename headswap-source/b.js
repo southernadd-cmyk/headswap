@@ -261,7 +261,7 @@ function choose(rare,h,s){const ok=u=>run.got.filter(n=>n===u.n).length<(u.max||
   const o=rare?R.slice(0,3):[...Cc.slice(0,3)];if(!rare&&Math.random()<.3&&R[0])o[2]=R[0];while(o.length<3&&Cc.length)o.push(Cc.pop());
   openMenu({h,s,items:o.map(u=>({n:u.n,d:(u.rare?'Rare. ':'')+u.d,f(){run.got.push(u.n);run.hp=hero.hp;u.f(mods);hero.hp=run.hp;next()}}))})}
 function won(){const n=run.node;sfx.win();run.score+=Math.round(200*D.x)+(hero.hp>=run.max?300:0);
-  if(n.type==='boss'){if(run.act===2)return ending();hero.hp=Math.min(run.max,hero.hp+(run.diff?2:4));return choose(1,ACTS[run.act].bn+' is scrap','You heal up. Pick a rare upgrade.')}
+  if(n.type==='boss'){HUB.award(['cool-cat','eye-and-ear','dead-air'][run.act]);if(run.act===2)return ending();hero.hp=Math.min(run.max,hero.hp+(run.diff?2:4));return choose(1,ACTS[run.act].bn+' is scrap','You heal up. Pick a rare upgrade.')}
   hero.hp=Math.min(run.max,hero.hp+D.heal);choose(n.type==='elite'?1:0,'Street’s clear',n.type==='elite'?'You heal a little. Pick a rare upgrade.':'You heal a little. Pick an upgrade.')}
 function next(){run.stop++;if(run.stop>3){run.act++;run.stop=0;return enter({type:'fight',th:pick(THEME[run.act])})}
   if(run.stop===3)return enter({type:'boss'});route()}
@@ -279,7 +279,7 @@ const tally=()=>`Score ${run.score}. ${run.ripped} heads ripped off, ${run.remix
 function record(){const s=run.score,b=cfg.best[run.diff]||0,nb=s>b;if(nb){cfg.best[run.diff]=s;save()}return nb&&b?' New best!':''}
 function down(){sfx.lose();if(run.tries>0)return openMenu({h:'You’re down',s:run.tries>50?'Your upgrades are safe.':`You have ${run.tries} ${run.tries===1?'retry':'retries'} left, with full hearts.`,items:[{n:'Get back up',f:retry},{n:'Options',f:()=>options(down)},{n:'Give up',f:lost}]});lost()}
 function lost(){const r=record(),d=run.diff;store.set('headswap-run',null);openMenu({h:'Signal lost',s:`You got to ${ACTS[run.act].n}, ${run.stop===3?'the boss':'stop '+(run.stop+1)+' of 4'}.\n${tally()}${r}`,items:[{n:'Go again',f:newRun},{n:'Change difficulty',f(){hero=null;run=null;diffMenu()}},{n:'Title screen',f:goTitle}]})}
-function ending(){run.score+=Math.round(hero.hp*300+run.tries%99*500);run.score=Math.round(run.score*D.x);const r=record();store.set('headswap-run',null);openMenu({h:'Dead Air is off the air',s:`You beat ${D.n} as ${WHO[run.who].n}.\n${tally()}${r}`,items:[{n:'Play again',f:newRun},{n:'Change difficulty',f(){hero=null;run=null;diffMenu()}},{n:'Title screen',f:goTitle}]})}
+function ending(){if(run.diff>1)HUB.award('hard-to-beat');run.score+=Math.round(hero.hp*300+run.tries%99*500);run.score=Math.round(run.score*D.x);const r=record();store.set('headswap-run',null);openMenu({h:'Dead Air is off the air',s:`You beat ${D.n} as ${WHO[run.who].n}.\n${tally()}${r}`,items:[{n:'Play again',f:newRun},{n:'Change difficulty',f(){hero=null;run=null;diffMenu()}},{n:'Title screen',f:goTitle}]})}
 
 /* ---------- main loop ---------- */
 let last=0;
@@ -362,6 +362,6 @@ function fitBox(){const b=$('#box'),over=()=>b.scrollHeight>b.clientHeight+1;b.s
 function fitSay(){const s=$('#say');s.style.zoom='';if(!AID.big)return;const p=$('#panel').getBoundingClientRect();for(const z of SIZES){s.style.zoom=z;const r=s.getBoundingClientRect();if(r.bottom<=p.bottom-2&&r.top>=p.top+2&&r.right<=p.right+1)return}}
 addEventListener('resize',()=>{fitBox();fitSay()});
 
-HUB.start(fromHub);resize();titleMenu();try{window.focus()}catch(e){}
+HUB.start(fromHub);Object.keys(cfg.found).filter(k=>SEC[k]).forEach(HUB.secret);resize();titleMenu();try{window.focus()}catch(e){}
 requestAnimationFrame(frame);
 if(location.hash==='#test')window.HS={SEC,TR,SHOW,fuse,nameOf,descOf,plan,tricksOf,book,turn,wear,cfg,W_,KIND,ACTS,UPS,scan,press,tick,render,foretell,actionFor,rel,enter,fight,headOf,newRun,startPick,hud,drawPic,help,cards,route,won,openMenu,get s(){return{mode,menu,hero,run,foes,fx,mods,W,Hh,queue,D,words,opening,budget,actT}},set(k,v){if(k==='mode')mode=v;if(k==='queue')queue=v},spawn,noDebounce(){lastPress=-9},HUB,AID};
