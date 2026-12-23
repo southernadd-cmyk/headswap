@@ -12,6 +12,7 @@ headswap-source/             The code, for changing the game.
   a.js                       Robots, heads, attacks, remixes, difficulty
   b.js                       Switches, menus, help, Remix book, saving
   head.html                  Page layout and styling
+  favicon.svg                The tab icon: Blit's grin
   data.json                  Blitmap art and fonts
   build.py                   Rebuilds headswap.html: python3 build.py
   tests/                     Simulated players and screen checks

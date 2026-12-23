@@ -22,7 +22,7 @@ jobs:
       - run: pip install playwright==1.57.0 && python -m playwright install --with-deps chromium
       - run: python -m unittest discover -s tests
       # Only what the game needs is published.
-      - run: mkdir site && cp headswap.html site/index.html && cp -r cover.webp hub.config.json CREDITS.md licences site/
+      - run: mkdir site && cp headswap.html site/index.html && cp -r cover.webp share.png apple-touch-icon.png headswap-source/favicon.svg hub.config.json CREDITS.md licences site/
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
