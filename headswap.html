@@ -813,7 +813,7 @@ function say(t,d){const k=t+'|'+d;if(k===said)return;said=k;$('#say b').textCont
 const hearts=n=>n===1?'1 heart':n+' hearts';
 const sayMix=(t,m)=>say(`${W_[m.c].sec?(cfg.found[m.c]?'Secret':'New secret'):t}: ${nameOf(m)}`,`${descOf(m)} ${elNames(m)}, power +${m.mix}.`);
 function sayTarget(){
-  const e=scan.list[scan.i];if(!e)return;const a=actionFor(e),how=cfg.sw===1?'Press your switch':'Press switch 2',h=hero.head;
+  const e=scan.list[scan.i];if(!e)return;const a=actionFor(e),how=cfg.sw===1?'Press your switch':'Press your Select switch',h=hero.head;
   if(a==='menu')return say('Open the menu','Pause, options, or see your upgrades.');
   if(a==='dodge')return say('Dodge','Every attack on 1 misses you. Robots that miss take double damage.');
   if(a==='over')return say('Overload','Hits every robot, stops their attacks and recharges your head.');
@@ -832,7 +832,7 @@ function setScan(list,i=0){scan.list=list;scan.i=scan.from=i;scan.loops=0;scan.b
 const canPark=()=>HUB.on&&cfg.sw===1&&AID.parking!=='off'&&scan.list.length>1&&(menu?!menu.any:!cfg.time);
 function rest(park){scan.i=-1;scan.parked=park;scan.blank=!park;scan.dwell=scan.t=cfg.scan;scan.see=null;for(const b of $('#list').children)b.classList.remove('on');$('#pause').classList.remove('on');restSay();if(!park)speak('Park')}
 const restSay=()=>scan.parked?say('Parked','Press your switch to start.'):say('Park','Press now to rest the highlight here.');
-function brake(){scan.braked=!scan.braked;sfx.ok();if(scan.braked){say('Paused: '+(menu?menu.items[scan.i].n:$('#say b').textContent),'Space starts the highlight again. Enter picks this.');speak('Paused')}else if(menu)menuSay();else sayTarget()}
+function brake(){scan.braked=!scan.braked;sfx.ok();if(scan.braked){say('Paused: '+(menu?menu.items[scan.i].n:$('#say b').textContent),'Press your Next switch to resume. Press your switch to choose.');speak('Paused')}else if(menu)menuSay();else sayTarget()}
 function arrive(first){scan.dwell=cfg.scan*(first?1.5:1);scan.t=scan.dwell;scan.see=null;
   if(menu){[...$('#list').children].forEach((b,i)=>{b.classList.toggle('on',i===scan.i);if(i===scan.i){try{b.focus({preventScroll:true})}catch(e){}b.scrollIntoView({block:'nearest'})}});if(menu.items.length>1)sfx.tick(scan.i);const it=menu.items[scan.i];if(it)speak((first?menuTalk():'')+itemTalk(it))}
   else{const e=scan.list[scan.i];$('#pause').classList.toggle('on',e==='menu');if(e&&e.st==='glitch')sfx.glint();else sfx.tick(scan.i);sayTarget();speak((first?heartTalk():'')+$('#say b').textContent+'. '+$('#say span').textContent)}}
@@ -868,7 +868,7 @@ function press(n,space){
 
 /* ---------- menus ---------- */
 function openMenu(m){menu=m;document.body.classList.add('inmenu');words=words.filter(w=>!w.big);mode='menu';$('#menu').hidden=false;$('#menu').className=m.title?'title':'';$('#mt').textContent=m.h;$('#ms').textContent=m.s||'';$('#ms').hidden=!m.s;$('#pic').hidden=!m.pic;$('#book').hidden=!m.book;$('#box').classList.toggle('wide',!!m.book);if(m.book)bookHtml(m.book);$('#pause').classList.remove('on');$('#box').scrollTop=0;drawItems();fitBox();if(m.pic)drawPic();setScan(m.items,m.at||0);hud();if(scan.parked)restSay();else menuSay()}
-function menuSay(){const m=menu;say(m.say||'',m.say2||(m.items.length===1?'Press any switch to carry on.':autoScan()?(HUB.on&&AID.brake&&!AID.solo&&!m.any?'Enter picks the one that’s lit. Space pauses the highlight.':'Press your switch when the one you want lights up.'):'Switch 1 moves along. Switch 2 picks.'))}
+function menuSay(){const m=menu;say(m.say||'',m.say2||(m.items.length===1?(autoScan()?'Press your switch to carry on.':'Press your Select switch to carry on.'):autoScan()?'Press your switch when the choice you want lights up.':'Press your Next switch to move. Press your Select switch to choose.'))}
 function drawItems(){$('#list').innerHTML='';menu.items.forEach((it,i)=>{const b=document.createElement('button');b.type='button';b.className='it';b.dataset.i=i;b.innerHTML=`<span>${it.n}${it.d?`<small>${it.d}</small>`:''}</span>${it.opt?`<em>${optText(it.opt)}</em>`:it.em?`<em>${it.em}</em>`:''}<u></u>`;
   if(it.heads){const w=document.createElement('div');w.className='hs';it.heads.forEach(h=>{const c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(artOf(h),0,0);w.append(c)});b.insertBefore(w,b.lastChild)}$('#list').append(b)})}
 function drawPic(){const c=$('#pic'),r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(!r.width)return;c.width=r.width*d;c.height=r.height*d;const g=c.getContext('2d'),s=r.height/174*d;g.scale(s,s);g.translate(0,20);menu.pic(g,c.width/s,150)}
@@ -878,7 +878,7 @@ const goTitle=()=>{hero=null;run=null;titleMenu()};
 function titleMenu(){floorC=floorOf('City','#ffd52e');const sv=store.get('headswap-run'),mode2=sw=>()=>{cfg.sw=sw;save();diffMenu()};
   const items=[...(HUB.on?[{n:'Play',f:diffMenu}]:[{n:'Play with one switch',f:mode2(1)},{n:'Play with two switches',f:mode2(2)}]),{n:'How to play',f:()=>help(0,titleMenu)},{n:'Remix book',em:`${found()} of ${NSEC}`,f:()=>book(titleMenu)},{n:'Options',f:()=>options(titleMenu,0,1)},...exitItem()];
   if(sv&&sv.node)items.unshift({n:'Carry on',f(){run=sv;D=DIFF[run.diff];mods=run.mods;hero={hp:run.hp,head:{c:'blit',p:WHO[run.who].a,els:[],mix:0,n:0}};enter(run.node)}});
-  openMenu({title:1,h:'Headswap',s:'Punch robots. Rip their heads off. Wear them.',auto:1,at:sv&&sv.node||HUB.on?0:cfg.sw-1,...(HUB.on?{}:{say:'Any switch works here',say2:'Press when the one you want lights up. Switch 1 is Space. Switch 2 is Enter.'}),items})}
+  openMenu({title:1,h:'Headswap',s:'Punch robots. Rip their heads off. Wear them.',auto:1,at:sv&&sv.node||HUB.on?0:cfg.sw-1,...(HUB.on?{}:{say:'Any switch works here',say2:'Press your switch when the choice you want lights up.'}),items})}
 function options(back,at=0,auto=0){const re=i=>options(back,i,auto);openMenu({h:'Options',at,auto,items:[...Object.keys(OPT).filter(k=>!(auto&&k==='sw'&&!HUB.on)).map(k=>optItem(k,re)),{n:'Back',f:back}]})}
 function diffMenu(){openMenu({h:'How hard?',at:cfg.diff,items:[...DIFF.map((d,i)=>({n:d.n,d:d.d+(cfg.best[i]?` Best score: ${cfg.best[i]}.`:''),f(){cfg.diff=i;save();whoMenu()}})),{n:'Back',f:titleMenu}]})}
 function whoMenu(){openMenu({h:'Who’s fighting?',at:cfg.who,items:[...WHO.map((w,i)=>({n:w.n,d:w.d,heads:[{c:'blit',p:w.a,who:1}].map(()=>WHOHEAD(i)),f(){cfg.who=i;save();newRun()}})),{n:'Back',f:diffMenu}]})}
