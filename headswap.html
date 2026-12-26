@@ -186,7 +186,7 @@ const OPT={
   snd:{label:'Sound',v:[1,0],t:['On','Off']},
   talk:{label:'Speech',v:[1,0],t:['On','Off']}
 };
-const cfg={sw:1,time:0,scan:2,rep:.3,hurt:1,fx:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1,snd:1,talk:0,hub:{},diff:1,who:0,seen:{},best:{},found:{},v:3};
+const cfg={sw:1,time:0,scan:2,rep:.3,hurt:1,fx:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1,snd:1,talk:1,hub:{},diff:1,who:0,seen:{},best:{},found:{},v:3};
 {const s=store.get('headswap')||{};if(s.v!==3&&s.seen)delete s.seen.remix;Object.assign(cfg,s,{v:3,found:s.found||{}})} /* the Remix card changed, so show it again */
 const save=()=>store.set('headswap',cfg);
 const optText=k=>OPT[k].t[Math.max(0,OPT[k].v.indexOf(cfg[k]))];
