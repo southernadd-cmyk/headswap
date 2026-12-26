@@ -8,6 +8,11 @@
   "image": "cover.webp",
   "standalone": true,
   "profileSaves": 1,
+  "controls": {
+    "oneSwitch": "Press your switch when the choice you want lights up.",
+    "speech": true,
+    "twoSwitch": "Press your Next switch to move. Press your Select switch to choose."
+  },
   "hubs": { "switch": true, "benny": false },
   "achievements": [
     {"id": "first-rip", "title": "Heads Up", "description": "Rip off a robot’s head and wear it."},
