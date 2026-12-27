@@ -10,3 +10,7 @@ A one-switch or two-switch brawler for the Switch Game Hub. Punch robots, rip th
 - [README.txt](README.txt) explains each game file and the controls. Art and fonts: [CREDITS.md](CREDITS.md).
 
 A push to `main` runs the tests and publishes the game. The Switch Game Hub lists it only while `hubs.switch` in `hub.config.json` is true.
+
+## Licence
+
+The [MIT licence](LICENSE) covers this game's own source code only. The art (CC0) and the fonts (SIL Open Font License) keep their own licences: see [CREDITS.md](CREDITS.md).
