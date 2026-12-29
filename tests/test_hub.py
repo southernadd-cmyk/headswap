@@ -181,6 +181,48 @@ class Hub(unittest.TestCase):
         g.evaluate(TICK, 17.5); self.assertTrue(g.evaluate('HS.scan.blank')); g.evaluate(TICK, 3); self.assertEqual(g.evaluate('HS.scan.i'), 0)
         g.evaluate(TICK, 15.5); self.assertTrue(g.evaluate('HS.scan.blank')); go(); self.assertTrue(g.evaluate('HS.scan.parked'))
 
+    def test_crowded_combat_badges_stay_separate(self):
+        # The normal rendering path runs inside the same fake hub as the other
+        # input tests. Cluster six real enemy types into the same area, as they
+        # can do near the player. Include a shield and all countdown styles.
+        for size in ((1200, 720), (860, 520), (390, 780)):
+            pg, g = self.open(voice=dict(ttsEnabled=False), size=size)
+            g.evaluate(FIGHT)
+            result = g.evaluate("""()=>{
+                HS.s.foes.splice(0);
+                const W=HS.s.W,H=HS.s.Hh;
+                const setup=[
+                    ['walk','wind',2,1],['shoot','wind',4,2],
+                    ['champ','wind',12,1],['medic','mend',3,1],
+                    ['fast','glitch',0,1],['hop','wind',7,2]
+                ];
+                const fs=setup.map(([k,st,hp,left],i)=>{
+                    const f=HS.spawn(k);
+                    Object.assign(f,{x:W*.48+(i%3)*16,y:H*.67+Math.floor(i/3)*12,z:0,st,hp,wt:2,tm:st==='glitch'?HS.s.D.rec-left:2-left,open:i===1?1:0,turned:i===2});
+                    return f;
+                });
+                // Keep the selected target valid after replacing the fixture foes.
+                HS.startPick();
+                const ctx=document.querySelector('#cv').getContext('2d');
+                const badges=fs.flatMap(f=>HS.statBadges(ctx,f));
+                const placed=HS.placeStatBadges(badges,W,H);
+                const overlap=(a,b,x,y)=>Math.abs(a[x]-b[x])<(a.w+b.w)/2&&Math.abs(a[y]-b[y])<(a.h+b.h)/2;
+                const count=(items,x,y)=>items.reduce((n,a,i)=>n+items.slice(i+1).filter(b=>overlap(a,b,x,y)).length,0);
+                HS.render();
+                return {
+                    original:count(badges,'x','y'),after:count(placed,'cx','cy'),
+                    total:placed.length,clipped:placed.filter(p=>p.cx-p.w/2<0||p.cy-p.h/2<0||p.cx+p.w/2>W||p.cy+p.h/2>H).length,
+                    moved:placed.filter(p=>Math.hypot(p.cx-p.x,p.cy-p.y)>8).length
+                }
+            }""")
+            with self.subTest(size=size, result=result):
+                self.assertGreater(result['original'], 0)
+                self.assertGreater(result['moved'], 0)
+                self.assertEqual(result['total'], 12)
+                self.assertEqual((result['after'],result['clipped']), (0,0))
+            if SHOTS: pg.screenshot(path=f'{SHOTS}/crowded-{size[0]}.png')
+            pg.context.close()
+
     def test_everything_fits_in_large_text(self):
         for size in ((1200, 720), (1024, 600), (860, 520), (390, 780)):
             for show in ({}, dict(largeText=True, highContrast=True, highlight='pink')):
