@@ -180,7 +180,7 @@ const heart=f=>`<svg viewBox="0 0 28 26" aria-hidden="true"><path d="M14 24 3 13
 const elSvg=e=>`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#fff"/><path transform="translate(2.200 2.200) scale(.82)" d="${EL[e].d}" fill="${EL[e].c}"/></svg>`;
 const mini=$('#mini').getContext('2d');
 function hud(){
-  const inG=hero&&run&&!(menu&&menu.title);$('#hearts').innerHTML=inG?[...Array(run.max)].map((_,i)=>heart(hero.hp>=i+1?1:hero.hp>=i+.5?.5:0)).join(''):'';$('#hearts').setAttribute('aria-label',inG?hero.hp+' of '+run.max+' hearts':'');
+  const inG=hero&&run&&!(menu&&menu.title);$('#hearts').innerHTML=inG?[...Array(run.max)].map((_,i)=>heart(hero.hp>=i+1?1:hero.hp>=i+.5?.5:0)).join(''):'';$('#hearts').setAttribute('aria-label',inG?hero.hp+' of '+run.max+' hearts':'Hearts');$('#hearts').setAttribute('aria-hidden',String(!inG));
   $('#wave').innerHTML=inG?`<span>${ACTS[run.act].n} · </span>${run.stop===3?'Boss':run.stop+1+' of 4'}`:'';$('#score').textContent=inG?run.score:'';$('#pause').style.visibility=mode==='menu'?'hidden':'visible';
   $('#mini').style.display=$('#cur').style.display=inG?'':'none';
   if(inG){const h=hero.head;mini.drawImage(artOf(h),0,0);$('#cur b').textContent=nameOf(h);$('#cur small').innerHTML=h.els.map(elSvg).join('')+(h.els.length?(h.mix?`Power +${h.mix}`:h.els.length>1?'':EL[h.els[0]].n):'No element');

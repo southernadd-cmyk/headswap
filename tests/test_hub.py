@@ -105,6 +105,12 @@ class Hub(unittest.TestCase):
         g.evaluate("HS.noDebounce();HS.press(1,true)"); self.assertEqual((self.cfg(g, 'sw'), g.evaluate('HS.s.mode')), (1, 'pick'))
         g.evaluate("HS.noDebounce();HS.press(1,true)"); self.assertEqual(g.evaluate('HS.s.mode'), 'act')
 
+    def test_hearts_have_a_name_only_in_a_fight(self):
+        pg, g = self.open(); look = "(()=>{const h=document.querySelector('#hearts');return[h.getAttribute('aria-hidden'),h.getAttribute('aria-label')]})()"
+        g.evaluate("HS.manual=true"); g.evaluate(TICK, .1); self.assertEqual(g.evaluate(look), ['true', 'Hearts'])
+        g.evaluate(FIGHT); hidden, label = g.evaluate(look)
+        self.assertEqual(hidden, 'false'); self.assertRegex(label, r'^\d+ of \d+ hearts$')
+
     def test_speech_and_waiting(self):
         pg, g = self.open(); u = g.evaluate("(()=>{const u=heard.at(-1);return[u.text,u.rate,u.volume]})()")
         self.assertEqual(u, ['Headswap. Punch robots. Rip their heads off. Wear them. Play.', 1.5, .5])
