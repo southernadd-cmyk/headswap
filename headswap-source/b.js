@@ -54,19 +54,71 @@ function bot(g,b,o={}){
   if(b.stun>.001||b.open>.001){for(let i=0;i<3;i++){const a=T*3+i*TAU/3;star(g,b.x+Math.cos(a)*56*s,b.y-z-176*s+Math.sin(a)*13,11,b.open>.001?'#ffe21f':'#7dff9a')}}
   if(b.slow>0&&!gl){g.fillStyle='#8fd0ff';g.strokeStyle=INK;g.lineWidth=3;for(const q of[-1,1]){g.beginPath();g.ellipse(b.x+q*26*s,b.y+6,18,7,0,0,TAU);g.stroke();g.fill()}}}
 function star(g,x,y,r,c){g.fillStyle=c;g.strokeStyle=INK;g.lineWidth=4;g.beginPath();for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?r*.45:r;g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}g.closePath();g.stroke();g.fill()}
-/* health under the feet, moves left beside the head */
-function stats(g,e){
-  if(e.dead||e.st==='drop'||e.st==='fly')return;const y=e.y+(e.boss?30:22),n=Math.min(12,e.hp);
-  g.textAlign='center';g.textBaseline='middle';
+/* Health under the feet, moves left beside the head. In a crowded fight,
+   move the affected badges to nearby free space and tether them to the robot. */
+function statBadges(g,e){
+  if(e.dead||e.st==='drop'||e.st==='fly')return [];
+  const y=e.y+(e.boss?30:22),n=Math.min(12,e.hp),out=[];
+  const add=(x,y,w,h,draw)=>out.push({x,y,w,h,draw,robot:e});
   if(e.st!=='glitch'&&e.t!=='bomb'){
-    if(e.hp>12||e.boss){g.font=BF(24);txt(g,String(e.hp),e.x+(e.shield?14:0),y+4,'#fff',8);if(e.shield)shieldPip(g,e.x-24,y+2)}
-    else{const w=13,t=n*w+(e.shield?20:0);g.fillStyle=INK;rr(g,e.x-t/2-5,y-8,t+10,17,8);g.fill();for(let i=0;i<n;i++){g.fillStyle='#fff';rr(g,e.x-t/2+(e.shield?20:0)+i*w+1.5,y-4,10,9,3);g.fill()}if(e.shield)shieldPip(g,e.x-t/2+7,y)}}
+    if(e.hp>12||e.boss){
+      g.font=BF(24);const tw=g.measureText(String(e.hp)).width;
+      add(e.x,y+4,Math.max(40,tw+10+(e.shield?44:0)),32,(x,y)=>{g.font=BF(24);txt(g,String(e.hp),x+(e.shield?14:0),y,'#fff',8);if(e.shield)shieldPip(g,x-24,y-2)});
+    }else{
+      const t=n*13+(e.shield?20:0);
+      add(e.x,y,t+12,26,(x,y)=>{g.fillStyle=INK;rr(g,x-t/2-5,y-8,t+10,17,8);g.fill();for(let i=0;i<n;i++){g.fillStyle='#fff';rr(g,x-t/2+(e.shield?20:0)+i*13+1.5,y-4,10,9,3);g.fill()}if(e.shield)shieldPip(g,x-t/2+7,y)});
+    }
+  }
   let v=0,c='#e8211a',f='#fff';
   if(e.st==='wind'||e.st==='aim'){v=Math.ceil(e.wt-e.tm-.001);if(e.turned)c='#7a3fd0'}else if(e.st==='mend'){v=Math.ceil(2-e.tm-.001);c='#2b9c4a'}else if(e.st==='glitch'){v=e.boss?(twinUp(e)?Math.ceil(3-e.tm-.001):0):Math.ceil(D.rec-e.tm-.001);c='#ffe21f';f=INK}
-  if(v>0){const x=clamp(e.x+66*e.s,30,W-30),yy=Math.max(34,e.y-(e.z||0)-154*e.s),urgent=v===1&&c==='#e8211a',r=(urgent?25:20)+(urgent&&cfg.fx?Math.sin(T*6)*2.500:0);g.fillStyle=c;g.strokeStyle=INK;g.lineWidth=11;if(c==='#ffe21f'){rr(g,x-r+2,yy-r+2,r*2-4,r*2-4,9)}else if(e.turned){g.beginPath();g.moveTo(x,yy-r-7);g.lineTo(x+r+7,yy);g.lineTo(x,yy+r+7);g.lineTo(x-r-7,yy);g.closePath()}else{g.beginPath();g.arc(x,yy,r,0,TAU)}g.stroke();g.lineWidth=4;g.strokeStyle='#fff';g.stroke();g.fill();g.fillStyle=f;g.font=BF(urgent?31:25);g.fillText(v,x,yy+2)}
-  if(e.boss&&e.st==='aim'&&e.k.need){g.font=BF(21);txt(g,Math.max(0,e.k.need-e.took)+' to stop',e.x,y+32,'#ffe21f',8)}
-  if(e.open>.001){g.font=BF(23);txt(g,'×2',e.x-68*e.s,e.y-158*e.s,'#ffe21f',8)}
-  g.textBaseline='alphabetic'}
+  if(v>0){
+    const urgent=v===1&&c==='#e8211a',r=(urgent?25:20)+(urgent&&cfg.fx?Math.sin(T*6)*2.5:0),size=2*((urgent?28:20)+(e.turned?7:0)+7);
+    add(e.x+66*e.s,Math.max(34,e.y-(e.z||0)-154*e.s),size,size,(x,y)=>{
+      g.fillStyle=c;g.strokeStyle=INK;g.lineWidth=11;
+      if(c==='#ffe21f'){rr(g,x-r+2,y-r+2,r*2-4,r*2-4,9)}
+      else if(e.turned){g.beginPath();g.moveTo(x,y-r-7);g.lineTo(x+r+7,y);g.lineTo(x,y+r+7);g.lineTo(x-r-7,y);g.closePath()}
+      else{g.beginPath();g.arc(x,y,r,0,TAU)}
+      g.stroke();g.lineWidth=4;g.strokeStyle='#fff';g.stroke();g.fill();g.fillStyle=f;g.font=BF(urgent?31:25);g.fillText(v,x,y+2);
+    });
+  }
+  if(e.boss&&e.st==='aim'&&e.k.need){const t=Math.max(0,e.k.need-e.took)+' to stop';g.font=BF(21);add(e.x,y+32,g.measureText(t).width+12,32,(x,y)=>{g.font=BF(21);txt(g,t,x,y,'#ffe21f',8)})}
+  if(e.open>.001){g.font=BF(23);add(e.x-68*e.s,e.y-158*e.s,g.measureText('×2').width+12,36,(x,y)=>{g.font=BF(23);txt(g,'×2',x,y,'#ffe21f',8)})}
+  return out;
+}
+function placeStatBadges(badges,w,h,reserved=[]){
+  const used=reserved.slice(),gap=5,pad=8;
+  const overlaps=(a,b)=>Math.abs(a.cx-b.cx)<(a.w+b.w)/2+gap&&Math.abs(a.cy-b.cy)<(a.h+b.h)/2+gap;
+  return badges.map(b=>{
+    const {x,y}=b;
+    const bounded=(xx,yy)=>({...b,cx:clamp(xx,pad+b.w/2,w-pad-b.w/2),cy:clamp(yy,pad+b.h/2,h-pad-b.h/2)});
+    const home=bounded(x,y);
+    let p=home;
+    if(used.some(q=>overlaps(p,q))){
+      // Prefer the closest free position; leave as much of the original scene alone as possible.
+      const step=16,candidates=[],seen=new Set();
+      const consider=(xx,yy)=>{const q=bounded(xx,yy),key=q.cx+','+q.cy;if(seen.has(key))return;seen.add(key);if(used.every(z=>!overlaps(q,z)))candidates.push(q)};
+      for(let r=step;r<=Math.max(w,h)+step&&!candidates.length;r+=step){
+        for(let dx=-r;dx<=r;dx+=step){consider(x+dx,y-r);consider(x+dx,y+r)}
+        for(let dy=-r+step;dy<r;dy+=step){consider(x-r,y+dy);consider(x+r,y+dy)}
+      }
+      if(candidates.length)p=candidates.reduce((a,c)=>Math.hypot(c.cx-x,c.cy-y)<Math.hypot(a.cx-x,a.cy-y)?c:a);
+    }
+    used.push(p);return p;
+  })
+}
+function drawStatBadges(g,positions){
+  g.save();g.textAlign='center';g.textBaseline='middle';g.lineCap='round';
+  // Draw leader lines first, behind every badge. Unmoved labels keep their familiar appearance.
+  for(const p of positions){
+    if(Math.hypot(p.cx-p.x,p.cy-p.y)<8)continue;
+    const x=clamp(p.x,6,W-6),y=clamp(p.y,6,Hh-6);
+    g.beginPath();g.moveTo(x,y);g.lineTo(p.cx,p.cy);g.strokeStyle=INK;g.lineWidth=6;g.stroke();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
+    g.fillStyle='#fff';g.beginPath();g.arc(x,y,3,0,TAU);g.fill();
+  }
+  for(const p of positions)p.draw(p.cx,p.cy);
+  g.restore();
+}
+function stats(g,e){g.save();g.textAlign='center';g.textBaseline='middle';for(const b of statBadges(g,e))b.draw(clamp(b.x,b.w/2,W-b.w/2),b.y);g.restore()}
 function shieldPip(g,x,y){g.fillStyle='#8fd0ff';g.strokeStyle=INK;g.lineWidth=4;g.beginPath();g.moveTo(x-9,y-9);g.lineTo(x+9,y-9);g.quadraticCurveTo(x+9,y+6,x,y+11);g.quadraticCurveTo(x-9,y+6,x-9,y-9);g.closePath();g.stroke();g.fill()}
 function preview(g,e){
   const a=actionFor(e),an=ang(hero,e);g.save();g.globalAlpha=.5;g.fillStyle=g.strokeStyle='#fff';
@@ -105,7 +157,13 @@ function render(){
   if(tg&&tg!=='menu'){
     if(!scan.see||scan.seeOf!==tg)scan.see=foretell(tg),scan.seeOf=tg;
     if(e)marker(g,e,e.s);else marker(g,hero,1)}
-  if(!menu)foes.slice().sort((a,b)=>a.y-b.y).forEach(f=>stats(g,f));
+  if(!menu){
+    const badges=foes.flatMap(f=>statBadges(g,f)),reserved=[];
+    if(B.length)reserved.push({cx:W/2,cy:29,w:W-40,h:42});
+    if(mode==='pick'&&hero.cd>0&&hero.cd<9&&threats()){g.font=BF(19);reserved.push({cx:hero.x,cy:hero.y+34,w:g.measureText('Dodge in '+hero.cd).width+14,h:36})}
+    if(tg&&tg!=='menu'&&scan.see)scan.see.forEach((r,f)=>{if(r.res&&!f.dead){g.font=BF(f===e?34:29);reserved.push({cx:f.x,cy:f.y-24*f.s,w:g.measureText(r.res).width+14,h:44})}});
+    drawStatBadges(g,placeStatBadges(badges,W,Hh,reserved));
+  }
   if(tg&&tg!=='menu'){
     g.textAlign='center';g.textBaseline='middle';if(!e){g.font=BF(34);txt(g,tg==='dodge'?'Dodge':'Overload',hero.x,hero.y-24,'#ffe21f',10)}scan.see.forEach((r,f)=>{if(!r.res||f.dead)return;g.font=BF(f===e?34:29);txt(g,r.res,f.x,f.y-24*f.s,RC[r.res]||'#fff',10)});g.textBaseline='alphabetic'}
   g.textAlign='center';g.textBaseline='middle';
@@ -209,7 +267,7 @@ WHO.forEach((w,i)=>W_['who'+i]={a:w.a,n:'Bare fists'});
 const row=(g,w,l,s=.62)=>l.forEach((b,i)=>bot(g,{x:w*(i+1)/(l.length+1),y:138,s,face:i<l.length/2?1:-1,ph:i,...b}));
 const foePic=t=>(g,w)=>{const mk=(x,k=t)=>({t:k,look:lookFor(k),head:headOf(KIND[k].c||'boom',ELS[x%3]),shield:KIND[k].sh?1:0,s:.62});const l=t==='eye'?[mk(1,'eye'),mk(2,'ear')]:KIND[t].boss?[mk(0)]:[mk(0),mk(1),mk(2)];if(t==='eye'||KIND[t].boss)l.forEach(e=>{e.s=.62});row(g,w,l,.62)};
 const HELP={
-  moves:{h:'One press, one move',s:'You do something, then the robots do.\nThe squares under a robot are its health. A red number is how many moves until it hits you.\nThe arrow shows you what will happen before you press.',pic(g,w){const a={t:'walk',look:lookFor('walk'),head:headOf('hot','fire'),s:.56,k:KIND.walk,hp:2,wt:2,tm:0,st:'wind',ph:0,face:-1,shield:0,open:0,x:w*.64,y:112};bot(g,{x:w*.34,y:112,s:.56,face:1,look:heroLook(cfg.who),head:WHOHEAD(cfg.who),ph:1});bot(g,a);const Wo=W;W=w;stats(g,a);W=Wo}},
+  moves:{h:'One press, one move',s:'You do something, then the robots do.\nThe squares under a robot are its health. A red number is how many moves until it hits you. If crowded, a line connects a moved label to its robot.\nThe arrow shows you what will happen before you press.',pic(g,w){const a={t:'walk',look:lookFor('walk'),head:headOf('hot','fire'),s:.56,k:KIND.walk,hp:2,wt:2,tm:0,st:'wind',ph:0,face:-1,shield:0,open:0,x:w*.64,y:112};bot(g,{x:w*.34,y:112,s:.56,face:1,look:heroLook(cfg.who),head:WHOHEAD(cfg.who),ph:1});bot(g,a);const Wo=W;W=w;stats(g,a);W=Wo}},
   rip:{h:'Leave them glitching',s:'Take a robot to exactly zero health and it glitches. Rip its head off before the yellow number runs out.\nHit it for too much and it pops, head and all.\nPunches, hot dogs and cats never pop anyone.',pic(g,w){row(g,w,[{look:lookFor('walk'),head:headOf('cats','water'),st:'glitch',tm:0},{look:heroLook(cfg.who),head:headOf('cats','water')}],.62)}},
   element:{h:'Colours matter',s:'Fire beats earth, earth beats water, and water beats fire. A strong hit does double damage. A weak one does half.\nFire also burns, water shoves, and earth stuns.',pic(g,w){const x=[w/2,w/2+110,w/2-110],y=[38,112,112],o=['fire','earth','water'];g.strokeStyle=INK;g.lineCap='round';for(let i=0;i<3;i++){const j=(i+1)%3,a=Math.atan2(y[j]-y[i],x[j]-x[i]),x1=x[j]-Math.cos(a)*42,y1=y[j]-Math.sin(a)*42;g.lineWidth=8;g.beginPath();g.moveTo(x[i]+Math.cos(a)*38,y[i]+Math.sin(a)*38);g.lineTo(x1,y1);g.stroke();for(const q of[-.6,.6]){g.beginPath();g.moveTo(x1,y1);g.lineTo(x1-Math.cos(a+q)*17,y1-Math.sin(a+q)*17);g.stroke()}}o.forEach((e,i)=>drawEl(g,e,x[i],y[i],28))}},
   remix:{h:'Remix',s:'Rip a new head while yours still has charge, and they fuse.\nThe new head brings its attack. The one you were wearing adds its trick, its colour and more power.\nSome pairs turn into a secret remix instead. The Remix book keeps track.',pic(g,w){const a=headOf('boom','water'),b=headOf('cats','fire'),m=fuse(a,b);[[a,.2],[b,.5],[m,.82]].forEach(([h,x])=>{g.save();g.translate(w*x,72);tv(g,h,1.02,{acc:'none'});g.restore()});g.font=BF(40);g.textAlign='center';g.textBaseline='middle';txt(g,'+',w*.35,74,'#fff');txt(g,'=',w*.66,74,'#fff')}},
@@ -380,4 +438,4 @@ addEventListener('resize',()=>{fitBox();fitSay()});
 
 HUB.start(fromHub);Object.keys(cfg.found).filter(k=>SEC[k]).forEach(HUB.secret);resize();titleMenu();try{window.focus()}catch(e){}
 requestAnimationFrame(frame);
-if(location.hash==='#test')window.HS={SEC,TR,SHOW,fuse,nameOf,descOf,plan,tricksOf,book,turn,wear,cfg,W_,KIND,ACTS,UPS,scan,press,tick,render,foretell,actionFor,rel,enter,fight,headOf,newRun,startPick,hud,drawPic,help,cards,route,won,openMenu,get s(){return{mode,menu,hero,run,foes,fx,mods,W,Hh,queue,D,words,opening,budget,actT}},set(k,v){if(k==='mode')mode=v;if(k==='queue')queue=v},spawn,noDebounce(){lastPress=-9},HUB,AID};
+if(location.hash==='#test')window.HS={statBadges,placeStatBadges,SEC,TR,SHOW,fuse,nameOf,descOf,plan,tricksOf,book,turn,wear,cfg,W_,KIND,ACTS,UPS,scan,press,tick,render,foretell,actionFor,rel,enter,fight,headOf,newRun,startPick,hud,drawPic,help,cards,route,won,openMenu,get s(){return{mode,menu,hero,run,foes,fx,mods,W,Hh,queue,D,words,opening,budget,actT}},set(k,v){if(k==='mode')mode=v;if(k==='queue')queue=v},spawn,noDebounce(){lastPress=-9},HUB,AID};
