@@ -902,7 +902,14 @@ function bookHtml([k,from,n]){const el=$('#book');el.innerHTML='';const own=c=>(
   Object.keys(SEC).filter(s=>s.split('+').includes(k)).slice(from,from+n).forEach(s=>{const t=s.split('+'),o=t[0]===k?t[1]:t[0],r=document.createElement('div'),f=cfg.found[s];r.className='row';r.insertAdjacentHTML('beforeend','<i>+</i>');pic32(r,own(o));r.insertAdjacentHTML('beforeend','<i>=</i>');pic32(r,f?own(s):null);r.insertAdjacentHTML('beforeend',f?`<p><b>${SEC[s].n}</b> ${SEC[s].d}</p>`:`<p><b>???</b> ${W_[k].n} and ${W_[o].n}</p>`);el.append(r)})}
 function book(back,i=0){const per=innerWidth<=760||innerHeight<=600?2:4,parts=4/per,N=BOOK.length*parts,k=BOOK[Math.floor(i/parts)],pt=i%parts;openMenu({h:W_[k].n+(parts>1?` ${pt+1}/${parts}`:''),book:[k,pt*per,per],items:[{n:'Next',f:()=>book(back,(i+1)%N)},{n:'Back',f:back}],auto:!run,say:'Remix book',say2:`You’ve found ${found()} of ${NSEC} secrets. The head you rip decides the attack. The one you were wearing adds its trick.`})}
 const PAGES=['moves','rip','element','remix','dodge'];
-function help(i,back){const p=HELP[PAGES[i]],last=i===PAGES.length-1;openMenu({h:p.h,s:p.s,pic:p.pic,auto:!run,items:[last?{n:'Done',f:back}:{n:'Next',f:()=>help(i+1,back)},...(last?[]:[{n:'Back to menu',f:back}])]})}
+function help(i,back){
+  const key=PAGES[i],p=HELP[key],last=i===PAGES.length-1;
+  const advance=()=>{
+    if(!cfg.seen[key]){cfg.seen[key]=1;save()}
+    if(last)back();else help(i+1,back)
+  };
+  openMenu({h:p.h,s:p.s,pic:p.pic,auto:!run,items:[{n:last?'Done':'Next',f:advance},...(last?[]:[{n:'Back to menu',f:back}])]})
+}
 function cards(l,done){if(!l.length)return done();const k=l[0],p=HELP[k]||{h:KIND[k].boss?ACTS[run.act].bn:'New robot: '+KIND[k].n,s:k==='eye'?'Eye shoots and Ear hits hard. Knock one out and the other wakes it up three moves later.\nGet them both down at once, then rip.':KIND[k].d,pic:foePic(k)};
   cfg.seen[k]=1;save();openMenu({h:p.h,s:p.s,pic:p.pic,items:[{n:KIND[k]&&KIND[k].boss?'Fight':'Got it',f:()=>cards(l.slice(1),done)}]})}
 
