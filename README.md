@@ -1,13 +1,33 @@
 # Headswap
 
-A one-switch or two-switch brawler for the Switch Game Hub. Punch robots, rip their heads off, and wear them.
+**A switch-accessible robot brawler and roguelite. Punch robots, rip their heads off, and wear them.**
 
-- Play: https://southernadd-cmyk.github.io/headswap/ (or open `headswap.html` in a browser)
+[Play Headswap](https://southernadd-cmyk.github.io/headswap/) · [Switch Game Hub](https://southernadd-cmyk.github.io/switch/) · [Hub accessibility guide](https://github.com/southernadd-cmyk/switch/blob/main/accessibility.md)
+
+Fight through robot encounters, combining attacks and upgrades to build a stronger fighter. Choose a robot to strike, a knocked-out head to claim, or a dodge when available. Each stolen head gives you a different attack. Rip a new head while yours has charge remaining and the two fuse: the incoming head determines the attack and the old one contributes its trick. Discover 26 secret remixes and track them in the Remix book.
+
+Between encounters, choose routes, visit repair shops or remix benches, and pick upgrades. Face bosses including Cool Cat, Eye and Ear and Dead Air. Different difficulty levels and routes provide reasons to replay. How to play and the Remix book explain the attacks and combinations from within the game.
+
+## Switch controls and accessibility
+
+- **One switch:** wait for the highlight, then press your switch to choose.
+- **Two switches:** press your Next switch to move the highlight; press your Select switch to choose.
+- By default, time stops while you choose a target or action. Optional Time settings can slow or continue the action while you decide.
+- Options include scan timing, speech, visual effects and sound. The Hub integration shares its supported scan, voice and display preferences, and provides an Exit action.
+- Local run progress and discoveries are saved in the browser. The Hub keeps them separate for each player profile; standalone play has its own storage. Hub achievements include defeating bosses and discovering remixes.
+
+The project maintainer reported testing the then-current version of Headswap with one and two physical switches (Pretorian SimplyWorks, Chrome on Windows 11) on 23 December 2026. [Recorded hardware evidence](https://github.com/southernadd-cmyk/switch/blob/main/accessibility.md#evidence-available) applies to that date, not to later releases.
+
+Browser-based and automated testing does not alone establish physical-switch, speech-audio, screen-reader or WCAG conformance for every device.
+
+## Development
+
+- Play in the browser at the link above, or open `headswap.html` locally.
 - Rebuild after changing `headswap-source`: `python headswap-source/build.py`
-- Test: `python -m unittest discover -s tests` (needs playwright; the simulated players are in `headswap-source/tests`)
-- `headswap-source/hub.js` links the game to the hub: its scan, voice and display settings, a save for each player, and Exit. `tests/test_hub.py` plays the game inside a pretend hub.
+- Test: `python -m unittest discover -s tests` (needs Playwright; the simulated players are in `headswap-source/tests`).
+- `headswap-source/hub.js` links the game to the Hub. `tests/test_hub.py` plays the game inside a simulated Hub.
 - `cover.webp` is made by `python tools/build_cover.py`. The favicon, touch icon and sharing picture are made from it and the game's art by `python tools/build_icons.py`; rebuild the game afterwards.
-- [README.txt](README.txt) explains each game file and the controls. Art and fonts: [CREDITS.md](CREDITS.md).
+- [README.txt](README.txt) explains the game files and local keyboard setup. Art and fonts: [CREDITS.md](CREDITS.md).
 
 A push to `main` runs the tests and publishes the game. The Switch Game Hub lists it only while `hubs.switch` in `hub.config.json` is true.
 
