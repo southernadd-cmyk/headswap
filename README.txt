@@ -1,7 +1,10 @@
 HEADSWAP
 
 To play: open headswap.html in any browser. No internet needed.
-Switch 1 is Space. Switch 2 is Enter. Clicks, taps and gamepad buttons work too.
+One switch: wait for the highlight, then press your switch to choose.
+Two switches: press your Next switch to move. Press your Select switch to choose.
+Keyboard setup for local testing: Space maps to the first switch and Enter to the second.
+Clicks, taps and gamepad buttons work too.
 Your progress is saved in the browser you play in, not in this folder.
 
 WHAT'S HERE
