@@ -171,7 +171,7 @@ function render(){
     else{const k=w.l<.1?.5+w.l*7:1.2-Math.min(.2,(w.l-.1)*2);g.globalAlpha=p>.75?(1-p)*4:1;g.font=BF(w.s*k);txt(g,w.t,w.x,w.y-p*26,w.c)}}
   g.globalAlpha=1;g.textBaseline='alphabetic';g.restore()}
 const heroLook=i=>({coat:WHO[i].coat,pants:WHO[i].pants,skin:'#8b98a5',trim:'#fff',acc:'cap',hero:1});
-function drawTitle(g){const port=Hh>W;if(!demo.h)demo.h={c:'blit',p:'Blit',els:[],mix:0,n:0};let x=W*.76,y=Hh*.94,s=Math.min(3.1,Hh/215);
+function drawTitle(g){const port=Hh>W;if(!demo.h)demo.h={c:'blit',p:'Blit',els:[],mix:0,n:0};let x=W*.76,y=Hh*.94,s=Math.min(2.9,Hh/285,W*.40/225);
   if(port){const o=$('#stage').getBoundingClientRect(),k=Hh/o.height,t=($('#ms').getBoundingClientRect().bottom-o.top)*k,l=($('#list').getBoundingClientRect().top-o.top)*k;x=W/2;y=l-14;s=Math.min(1.8,(y-t)/212)}
   bot(g,{x,y,s,face:-1,look:heroLook(0),head:demo.h,pop:demo.p>0?demo.p:0,ph:0})}
 
@@ -185,7 +185,7 @@ function hud(){
   $('#mini').style.display=$('#cur').style.display=inG?'':'none';
   if(inG){const h=hero.head;mini.drawImage(artOf(h),0,0);$('#cur b').textContent=nameOf(h);$('#cur small').innerHTML=h.els.map(elSvg).join('')+(h.els.length?(h.mix?`Power +${h.mix}`:h.els.length>1?'':EL[h.els[0]].n):'No element');
     const m=h.c==='blit'?0:Math.max(chargesFor(h.c),h.n);$('#pips').innerHTML=h.c==='blit'?'':h.n>0?[...Array(m)].map((_,i)=>`<i class="${i<h.n?'f':''}"></i>`).join(''):'Empty';
-    $('#over').className=run.over>=100?'full':'';$('#over i').style.transform=`scaleX(${run.over/100})`}}
+    $('#over-label').textContent=run.over>=100?'Overload ready':('Overload '+Math.floor(run.over)+'%');$('#over').className=run.over>=100?'full':'';$('#over i').style.transform=`scaleX(${run.over/100})`}}
 let said='';
 function say(t,d){const k=t+'|'+d;if(k===said)return;said=k;$('#say b').textContent=t;$('#say span').textContent=d;fitSay()}
 const hearts=n=>n===1?'1 heart':n+' hearts';
@@ -487,7 +487,7 @@ const exitItem=()=>HUB.on?[{n:'Exit to hub',f(){hush();HUB.exit()}}]:[];
 const SIZES=[1.35,1.25,1.15,1.08,1];
 function fitBox(){const b=$('#box'),over=()=>b.scrollHeight>b.clientHeight+1;b.style.zoom='';b.classList.remove('two','tight');if(!menu)return;
   if(!menu.title){if(over()&&menu.items.length>5&&innerWidth>760)b.classList.add('two');if(over())b.classList.add('tight')} /* long menus go into two columns, or closer together, rather than scroll */
-  if(!AID.big)return;const m=$('#menu').getBoundingClientRect();for(const z of SIZES){b.style.zoom=z;const r=b.getBoundingClientRect();if(b.scrollHeight<=b.clientHeight+1&&r.top>=m.top-1&&r.bottom<=m.bottom+1&&r.right<=m.right+1)return}}
+  if(!AID.big)return;const m=$('#menu').getBoundingClientRect();for(const z of SIZES){b.style.zoom=z;const r=b.getBoundingClientRect();if(b.scrollHeight<=b.clientHeight&&r.top>=m.top-1&&r.bottom<=m.bottom+1&&r.right<=m.right+1)return}}
 function fitSay(){const s=$('#say');s.style.zoom='';if(!AID.big)return;const p=$('#panel').getBoundingClientRect();for(const z of SIZES){s.style.zoom=z;const r=s.getBoundingClientRect();if(r.bottom<=p.bottom-2&&r.top>=p.top+2&&r.right<=p.right+1)return}}
 addEventListener('resize',()=>{fitBox();fitSay()});
 

@@ -286,6 +286,30 @@ class Hub(unittest.TestCase):
             if SHOTS: pg.screenshot(path=f'{SHOTS}/crowded-{size[0]}.png')
             pg.context.close()
 
+    def test_arcade_hud_geometry_and_overload(self):
+        for size in ((1366, 768), (853, 426), (390, 780)):
+            pg, g = self.open(dict(autoScan=False, waitForSpeech=False), voice=dict(ttsEnabled=False), size=size)
+            g.evaluate(FIGHT)
+            g.evaluate("HS.s.run.over=100;HS.hud()")
+            pg.wait_for_timeout(100)
+            with self.subTest(size=size):
+                self.assertEqual(g.inner_text('#over-label'), 'Overload ready')
+                self.assertTrue(g.evaluate("""() => {
+                    const r = s => document.querySelector(s).getBoundingClientRect();
+                    const p=r('#panel'),a=r('#stage'),h=r('#top'),o=r('#over'),l=r('#over-label'),q=r('#say'),c=r('#cur');
+                    return h.bottom<=a.top+1 && a.bottom<=p.top+1 &&
+                      o.width>60 && o.bottom<=p.bottom && l.bottom<=o.top+1 &&
+                      q.bottom<=p.bottom+1 && c.right<=p.right &&
+                      (c.bottom<=q.top+1 || c.right<=q.left+1) &&
+                      document.documentElement.scrollWidth<=innerWidth;
+                }"""))
+                count = g.evaluate('HS.s.run.turns')
+                g.evaluate("HS.noDebounce();HS.press(1,true)")
+                self.assertEqual(g.evaluate('HS.s.run.turns'), count)
+                g.evaluate("HS.s.run.over=37;HS.hud()")
+                self.assertEqual(g.inner_text('#over-label'), 'Overload 37%')
+            pg.context.close()
+
     def test_everything_fits_in_large_text(self):
         for size in ((1200, 720), (1024, 600), (860, 520), (390, 780)):
             for show in ({}, dict(largeText=True, highContrast=True, highlight='pink')):
