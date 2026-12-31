@@ -219,6 +219,21 @@ body{background:var(--rail)}
  .it.on small,.it.on em{color:HighlightText}
  #stage{outline:2px solid CanvasText}
 }
+/* Leave room for the track control and keep the two switch choices per row. */
+#box.wide #list{grid-template-columns:repeat(2,minmax(0,1fr))}
+#box.wide .it{overflow-wrap:anywhere}
+#box.wide #book p{margin:0}
+@media(max-width:480px),(max-height:480px){
+  #box.wide{padding:10px}
+  #box.wide #book div{gap:4px}
+  #box.wide #book canvas{width:32px;height:32px;border-width:2px}
+  #box.wide #book .top canvas{display:none}
+  #box.wide #book i{width:13px;font-size:16px}
+  #box.wide #book p,#box.wide #book b{font-size:16px;line-height:1.15}
+  #box.wide #book .row{padding:4px 0}
+  #box.wide .it{font-size:16px;padding:4px 10px;min-height:44px}
+  #box.wide #book,#box.wide #book .top{margin-bottom:5px}
+}
 </style>
 </head>
 <body>

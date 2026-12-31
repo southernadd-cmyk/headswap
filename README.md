@@ -8,6 +8,12 @@ Fight through robot encounters, combining attacks and upgrades to build a strong
 
 Between encounters, choose routes, visit repair shops or remix benches, and pick upgrades. Face bosses including Cool Cat, Eye and Ear and Dead Air. Different difficulty levels and routes provide reasons to replay. How to play and the Remix book explain the attacks and combinations from within the game.
 
+## Track a remix
+
+Open the Remix book from the title or pause menu. Choose **Track a remix** to pin an undiscovered pair on the current page. Wear either head, then rip the other while you still have at least one charge. Look or listen for tracked heads in fights and the matching remix at a bench. The pin does not change which heads turn up.
+
+Choose **Tracking** to change or stop tracking. Each profile keeps its own pin until you discover that remix in the campaign or clear it.
+
 ## Remix trial
 
 Choose **Remix book → Remix trial** from the title screen. In Sonic tsunami, you have four moves to combine Wave with another head and hit Shield with the remix. Time stops while you choose, even if you normally play with moving enemies. Try the optional hint or restart as often as you like. Your fewest moves are saved per profile. A trial starts fresh each time and leaves your campaign, discoveries and achievements alone.

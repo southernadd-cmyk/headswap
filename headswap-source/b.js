@@ -189,7 +189,7 @@ function hud(){
 let said='';
 function say(t,d){const k=t+'|'+d;if(k===said)return;said=k;$('#say b').textContent=t;$('#say span').textContent=d;fitSay()}
 const hearts=n=>n===1?'1 heart':n+' hearts';
-const sayMix=(t,m)=>say(`${W_[m.c].sec?(cfg.found[m.c]?'Secret':'New secret'):t}: ${nameOf(m)}`,`${descOf(m)} ${elNames(m)}, power +${m.mix}.`);
+const sayMix=(t,m)=>say(`${tracking()===m.c?'Tracked remix':W_[m.c].sec?(cfg.found[m.c]?'Secret':'New secret'):t}: ${nameOf(m)}`,`${descOf(m)} ${elNames(m)}, power +${m.mix}.`);
 function sayTarget(){
   const e=scan.list[scan.i];if(!e)return;const a=actionFor(e),how=cfg.sw===1?'Press your switch':'Press your Select switch',h=hero.head;
   if(run.trial&&a==='menu')return say('Pause trial','Resume, restart or quit to title.');
@@ -201,14 +201,18 @@ function sayTarget(){
   if(a==='menu')return say('Open the menu','Pause, options, or see your upgrades.');
   if(a==='dodge')return say('Dodge','Every attack on 1 misses you. Robots that miss take double damage.');
   if(a==='over')return say('Overload','Hits every robot, stops their attacks and recharges your head.');
+  const pin=tracking(), base=e.head?.b||e.head?.c;
+  const useful=pin&&!e.boss&&!e.loot&&e.t!=='bomb'&&pin.split('+').includes(base);
+  const hint=useful?'Tracked '+W_[base].n+'. ':'';
   if(a==='rip'){if(e.boss)return say('Rip its head off!','Finish it!');
-    if(h.c!=='blit'&&h.n>0&&!e.loot)return sayMix('Remix',fuse(h,e.head));
+    if(h.c!=='blit'&&h.n>0&&!e.loot)return sayMix(useful?'Tracked head':'Remix',fuse(h,e.head));
+    if(useful)return say('Rip tracked '+nameOf(e.head),'Keep one charge for '+W_[pin.split('+').find(k=>k!==base)].n+'. '+elNames(e.head)+'.');
     return say('Rip: '+nameOf(e.head),taught.rip?`${elNames(e.head)}. ${descOf(e.head)}${oldHead(e)?' Throws your old head too.':''}`:how+' to tear its head off and wear it.')}
-  if(a==='grab')return sayMix('Snatch',fuse(h,e.head));
+  if(a==='grab')return sayMix(useful?'Tracked head':'Snatch',fuse(h,e.head));
   const r=foretell(e).get(e)||{res:''},rl=a==='throw'?rel(h,e):rel(h,e),left=e.hp-r.d,nm=e.boss?e.k.n:e.k.n;
   const st=rl>0?'Strong! ':rl<0?'Weak. ':'';
   const out=e.t==='bomb'?(a==='blit'?'Sends it flying, then it blows up.':'Blows it up where it stands.'):r.res==='Block'?'Its shield takes the hit.':r.res==='Glitch'?(e.boss?st+'Knocks it out.':st+`Leaves it glitching, ready to rip.`):r.res==='Pop'?st+'Pops it, so there’s no head to rip.':st+`${r.d} damage, ${left} health left.`;
-  say(a==='throw'?'Throw your head':W_[a].verb,`${nm}${e.head.els[0]&&e.t!=='bomb'?', '+EL[e.head.els[0]].n.toLowerCase():''}. ${taught[a+(h.tr||'')]||a==='throw'||a==='blit'&&taught.blit?'':(a==='blit'?W_[a].d:descOf(h))+' '}${out}`)}
+  say(a==='throw'?'Throw your head':W_[a].verb,`${hint}${nm}${e.head.els[0]&&e.t!=='bomb'?', '+EL[e.head.els[0]].n.toLowerCase():''}. ${taught[a+(h.tr||'')]||a==='throw'||a==='blit'&&taught.blit?'':(a==='blit'?W_[a].d:descOf(h))+' '}${out}`)}
 
 /* ---------- scanning: one system for menus and fights ---------- */
 function setScan(list,i=0){scan.list=list;scan.i=scan.from=i;scan.loops=0;scan.braked=scan.parked=scan.blank=false;if(canPark())rest(true);else arrive(true)}
@@ -279,12 +283,30 @@ const HELP={
   remix:{h:'Remix',s:'Rip a new head while yours still has charge, and they fuse.\nThe new head brings its attack. The one you were wearing adds its trick, its colour and more power.\nSome pairs turn into a secret remix instead. The Remix book keeps track.',pic(g,w){const a=headOf('boom','water'),b=headOf('cats','fire'),m=fuse(a,b);[[a,.2],[b,.5],[m,.82]].forEach(([h,x])=>{g.save();g.translate(w*x,72);tv(g,h,1.02,{acc:'none'});g.restore()});g.font=BF(40);g.textAlign='center';g.textBaseline='middle';txt(g,'+',w*.35,74,'#fff');txt(g,'=',w*.66,74,'#fff')}},
   dodge:{h:'Dodge and Overload',s:'When something’s about to hit you, the arrow also offers Dodge. Pick it on a 1 and the attack misses, then that robot takes double damage.\nPopping, ripping and dodging fill the bar by your head. When it’s full, you can Overload.',pic(g,w){row(g,w,[{look:lookFor('big'),head:headOf('boom','earth'),open:1,s:.62},{look:heroLook(cfg.who),head:WHOHEAD(cfg.who),dash:1}],.62)}}
 };
-/* remix book: one page per head, so one switch only ever has two choices */
+/* Offer only the pairs already printed on this book page. */
+const pairsFor=(k,from,n)=>Object.keys(SEC).filter(s=>s.split('+').includes(k)).slice(from,from+n);
+const pairName=id=>id.split('+').map(k=>W_[k].n).join(' + ');
+function pinMenu(pairs,back){
+  const pin=tracking();
+  const choices=pairs.filter(id=>!cfg.found[id]&&id!==pin);
+  const setPin=id=>{
+    if(id)cfg.pin=id;else delete cfg.pin;
+    save();
+    back()
+  };
+  const help=pin?'Tracking '+pairName(pin)+'.':'Choose a pair.';
+  openMenu({h:'Track a remix',auto:!run,s:help+' Wear either head. Keep one charge when ripping the other. Heads vary by fight.',
+    items:[...choices.map(id=>({n:pairName(id),f:()=>setPin(id)})),
+      ...(pin?[{n:'Stop tracking',f:()=>setPin(null)}]:[]),{n:'Back',f:back}]})
+}
 const BOOK=Object.keys(TR);
 const pic32=(g2,h)=>{const c=document.createElement('canvas');c.width=c.height=32;if(h)c.getContext('2d').drawImage(artOf(h),0,0);else{const g=c.getContext('2d');g.fillStyle='#3a342d';g.fillRect(0,0,32,32);g.fillStyle='#fff';for(const[x,y,w,q]of[[11,7,10,3],[18,10,3,6],[14,14,6,3],[14,17,3,3],[14,22,3,3]])g.fillRect(x,y,w,q)}g2.append(c)};
 function bookHtml([k,from,n]){const el=$('#book');el.innerHTML='';const own=c=>({c,p:W_[c].a}),top=document.createElement('div');top.className='top';pic32(top,own(k));top.insertAdjacentHTML('beforeend',`<p><b>Attack</b> ${W_[k].d}<br><b>Trick</b> ${TR[k].a}. ${TR[k].d}</p>`);el.append(top);
-  Object.keys(SEC).filter(s=>s.split('+').includes(k)).slice(from,from+n).forEach(s=>{const t=s.split('+'),o=t[0]===k?t[1]:t[0],r=document.createElement('div'),f=cfg.found[s];r.className='row';r.insertAdjacentHTML('beforeend','<i>+</i>');pic32(r,own(o));r.insertAdjacentHTML('beforeend','<i>=</i>');pic32(r,f?own(s):null);r.insertAdjacentHTML('beforeend',f?`<p><b>${SEC[s].n}</b> ${SEC[s].d}</p>`:`<p><b>???</b> ${W_[k].n} and ${W_[o].n}</p>`);el.append(r)})}
-function book(back,i=0){const per=innerWidth<=760||innerHeight<=600?2:4,parts=4/per,N=BOOK.length*parts,k=BOOK[Math.floor(i/parts)],pt=i%parts;openMenu({h:W_[k].n+(parts>1?` ${pt+1}/${parts}`:''),book:[k,pt*per,per],items:[{n:'Next',f:()=>book(back,(i+1)%N)},...(!run?[{n:'Remix trial',f:trialBrief}]:[]),{n:'Back',f:back}],auto:!run,say:'Remix book',say2:`You’ve found ${found()} of ${NSEC} secrets. The head you rip decides the attack. The one you were wearing adds its trick.`})}
+  pairsFor(k,from,n).forEach(s=>{const t=s.split('+'),o=t[0]===k?t[1]:t[0],r=document.createElement('div'),f=cfg.found[s];r.className='row';r.insertAdjacentHTML('beforeend','<i>+</i>');pic32(r,own(o));r.insertAdjacentHTML('beforeend','<i>=</i>');pic32(r,f?own(s):null);r.insertAdjacentHTML('beforeend',f?`<p><b>${SEC[s].n}</b> ${SEC[s].d}</p>`:`<p><b>${s===tracking()?'Tracking':'???'}</b> ${W_[k].n} and ${W_[o].n}</p>`);el.append(r)})}
+function book(back,i=0){const per=innerWidth<=760||innerHeight<=600?2:4,parts=4/per,N=BOOK.length*parts,k=BOOK[Math.floor(i/parts)],pt=i%parts;
+  const pairs=pairsFor(k,pt*per,per),pin=tracking();
+  const track=pin||pairs.some(id=>!cfg.found[id])?[{n:pin?'Tracking':'Track a remix',f:()=>pinMenu(pairs,()=>book(back,i))}]:[];
+  openMenu({h:W_[k].n+(parts>1?` ${pt+1}/${parts}`:''),book:[k,pt*per,per],items:[{n:'Next',f:()=>book(back,(i+1)%N)},...track,...(!run?[{n:'Remix trial',f:trialBrief}]:[]),{n:'Back',f:back}],auto:!run,say:'Remix book',say2:`You’ve found ${found()} of ${NSEC} secrets. The head you rip decides the attack. The one you were wearing adds its trick.`})}
 const PAGES=['moves','rip','element','remix','dodge'];
 function help(i,back){
   const key=PAGES[i],p=HELP[key],last=i===PAGES.length-1;
@@ -358,7 +380,7 @@ function buildQueue(n){
   return q}
 function enter(n){run.node=n;run.hp=hero.hp;keep();
   if(n.type==='repair')return openMenu({h:'Repair shop',s:'The kettle’s on.',items:[{n:'Patch up',d:'Heal three hearts.',f(){hero.hp=Math.min(run.max,hero.hp+3);sfx.heal();next()}},{n:'Upgrade',d:'One more heart for the rest of the run, and heal one.',f(){run.max++;hero.hp=Math.min(run.max,hero.hp+2);sfx.heal();next()}}]});
-  if(n.type==='bench'){const pl=shuffle(POOL[run.act]),sk=pick(Object.keys(SEC).filter(k=>k.split('+').every(c=>pl.includes(c)))),rest=pl.flatMap(x=>pl.map(y=>[x,y])).filter(([x,y])=>x!==y&&secOf(x,y)!==sk),l1=pick(rest),l2=pick(rest.filter(([x,y])=>y!==l1[1]&&!(secOf(x,y)&&secOf(x,y)===secOf(...l1)))),l=shuffle([sk.split('+'),l1,l2]).map(([x,y])=>{const e=shuffle(ELS);return fuse(headOf(x,e[0]),headOf(y,e[1]))});return openMenu({h:'Remix bench',s:'Pick a head. You’ll start the next fight wearing it.',items:l.map(h=>({n:nameOf(h),d:`${W_[h.c].sec?'Secret remix. ':''}${descOf(h)} ${elNames(h)}.`,heads:[h],f(){run.head=h;if(W_[h.c].sec){cfg.found[h.c]=1;save()}sfx.remix();next()}}))})}
+  if(n.type==='bench'){const pl=shuffle(POOL[run.act]),sk=pick(Object.keys(SEC).filter(k=>k.split('+').every(c=>pl.includes(c)))),rest=pl.flatMap(x=>pl.map(y=>[x,y])).filter(([x,y])=>x!==y&&secOf(x,y)!==sk),l1=pick(rest),l2=pick(rest.filter(([x,y])=>y!==l1[1]&&!(secOf(x,y)&&secOf(x,y)===secOf(...l1)))),l=shuffle([sk.split('+'),l1,l2]).map(([x,y])=>{const e=shuffle(ELS);return fuse(headOf(x,e[0]),headOf(y,e[1]))});return openMenu({h:'Remix bench',s:'Pick a head. You’ll start the next fight wearing it.',items:l.map(h=>({n:nameOf(h),d:`${tracking()===h.c?'Tracked remix. ':W_[h.c].sec?'Secret remix. ':''}${descOf(h)} ${elNames(h)}.`,heads:[h],f(){run.head=h;if(W_[h.c].sec){discover(h.c)}sfx.remix();next()}}))})}
   if(n.type==='signal')return signal();
   const q=buildQueue(n),want=[];n.q=q;
   if(n.first)want.push('moves','rip');else if(run.act===0&&run.stop===1)want.push('element');else if(run.act===0&&run.stop===2)want.push('remix','dodge');

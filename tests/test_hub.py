@@ -62,6 +62,48 @@ class Hub(unittest.TestCase):
         press('Speech'); press('Switches'); pg.wait_for_timeout(100)
         self.assertEqual(pg.evaluate("[S['narbe-voice-settings'].ttsEnabled,S['narbe-scan-settings'].autoScan]"), [False, False])
 
+    def test_track_remix(self):
+        for auto, size in [(True, (390, 780)), (False, (1200, 720))]:
+            pg, g = self.open(dict(autoScan=auto, waitForSpeech=False), size=size)
+            g.evaluate("HS.manual=true;HS.book(()=>{})")
+            def select(name):
+                for _ in range(8):
+                    if g.evaluate("HS.scan.list[HS.scan.i].n") == name:
+                        g.evaluate('HS.noDebounce()')
+                        g.press('body','Enter')
+                        return
+                    if auto:
+                        g.evaluate(TICK,g.evaluate('HS.scan.t')+.05)
+                    else:
+                        g.evaluate('HS.noDebounce()')
+                        g.press('body','Space')
+                self.fail(name)
+            select('Track a remix')
+            self.assertIn('one charge',g.inner_text('#ms'))
+            select('Boombox + Wave')
+            self.assertIn('Tracking',g.inner_text('#book'))
+            self.assertNotIn('Sonic tsunami',g.inner_text('#book'))
+            self.assertIn('Tracking',g.evaluate('heard.at(-1).text'))
+            _, other = self.open(ctx=pg.context, query='?hubProfile=' + ID[::-1])
+            self.assertIsNone(self.cfg(other,'pin'))
+            _, again = self.open(ctx=pg.context)
+            self.assertEqual(self.cfg(again,'pin'),'boom+wave')
+            select('Tracking')
+            select('Stop tracking')
+            self.assertIsNone(self.cfg(g,'pin'))
+            select('Track a remix')
+            select('Boombox + Wave')
+            again.evaluate(FIGHT)
+            again.evaluate("""const e=HS.scan.list[0]; e.st='glitch'; e.head=HS.headOf('wave');
+                HS.s.hero.head={...HS.headOf('boom'),n:0}; HS.startPick()""")
+            self.assertIn('Keep one charge',again.inner_text('#say'))
+            again.evaluate("HS.s.hero.head.n=1; HS.startPick()")
+            self.assertIn('Tracked remix',again.evaluate('heard.at(-1).text'))
+            again.evaluate("HS.wear(HS.headOf('wave'),'')")
+            self.assertIsNone(self.cfg(again,'pin'))
+            self.assertEqual(self.cfg(again,'found'),{'boom+wave':1})
+            pg.context.close()
+
     def test_remix_trial(self):
         for auto, size in [(True, (390, 780)), (False, (1200, 720))]:
             pg, g = self.open(dict(autoScan=auto, waitForSpeech=False), size=size)
