@@ -354,8 +354,13 @@ const beside=e=>{const a0=ang(e,hero),r=e.boss?140:100;for(const o of[0,.7,-.7,1
 /* every weapon lands its hits through here, so tricks work on all of them */
 function strike(p,i,h,o={}){const f=p.f;if(f.dead||i>=p.hits.length)return;const t=tricksOf(h),was=f.st==='glitch',q={els:h.els,...o},one=f.sid!==actId;f.sid=actId;
   if(t.includes('hot'))q.soft=1;if(t.includes('laser'))q.pierce=1;if(t.includes('glove'))q.exec=1;if(t.includes('wave')&&q.k!==0)q.push=Math.max(q.push||0,900);
-  if(run.trial&&h.c==='boom+wave'&&f.t==='shield')run.connected=true;
+  if(run.trial==='tsunami'&&h.c==='boom+wave'&&f.t==='shield')run.connected=true;
+  const piercing=run.trial==='stampede'&&h.c==='boom+lava'&&f.trialShield&&f.shield>0&&q.pierce, hp=f.hp;
   hit(f,calc(p.hits[i],h,f,i),q);const up=!f.dead&&f.st!=='glitch';
+  if(piercing&&f.shield===0&&f.hp<hp&&!f.trialPierced){
+    f.trialPierced=true;
+    run.connected=foes.filter(e=>e.trialShield&&e.trialPierced).length===2;
+  }
   if(!was&&!up&&t.includes('pizza')&&h.ref!==actId&&hero.head===h){h.ref=actId;h.n++;word(hero.x,hero.y-235,'Charge back!','#ffe21f',32);hud()}
   if(!one)return;
   if(t.includes('lava')&&(h.lvId!==actId||h.lv<3)){h.lv=h.lvId===actId?h.lv+1:1;h.lvId=actId;const c=[tint(h),h.els.includes('fire')?'#ffd21f':'#ffffff'];at(.2,()=>puddle(f.x,f.y,c))}

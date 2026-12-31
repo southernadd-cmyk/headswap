@@ -640,8 +640,13 @@ const beside=e=>{const a0=ang(e,hero),r=e.boss?140:100;for(const o of[0,.7,-.7,1
 /* every weapon lands its hits through here, so tricks work on all of them */
 function strike(p,i,h,o={}){const f=p.f;if(f.dead||i>=p.hits.length)return;const t=tricksOf(h),was=f.st==='glitch',q={els:h.els,...o},one=f.sid!==actId;f.sid=actId;
   if(t.includes('hot'))q.soft=1;if(t.includes('laser'))q.pierce=1;if(t.includes('glove'))q.exec=1;if(t.includes('wave')&&q.k!==0)q.push=Math.max(q.push||0,900);
-  if(run.trial&&h.c==='boom+wave'&&f.t==='shield')run.connected=true;
+  if(run.trial==='tsunami'&&h.c==='boom+wave'&&f.t==='shield')run.connected=true;
+  const piercing=run.trial==='stampede'&&h.c==='boom+lava'&&f.trialShield&&f.shield>0&&q.pierce, hp=f.hp;
   hit(f,calc(p.hits[i],h,f,i),q);const up=!f.dead&&f.st!=='glitch';
+  if(piercing&&f.shield===0&&f.hp<hp&&!f.trialPierced){
+    f.trialPierced=true;
+    run.connected=foes.filter(e=>e.trialShield&&e.trialPierced).length===2;
+  }
   if(!was&&!up&&t.includes('pizza')&&h.ref!==actId&&hero.head===h){h.ref=actId;h.n++;word(hero.x,hero.y-235,'Charge back!','#ffe21f',32);hud()}
   if(!one)return;
   if(t.includes('lava')&&(h.lvId!==actId||h.lv<3)){h.lv=h.lvId===actId?h.lv+1:1;h.lvId=actId;const c=[tint(h),h.els.includes('fire')?'#ffd21f':'#ffffff'];at(.2,()=>puddle(f.x,f.y,c))}
@@ -986,7 +991,7 @@ const elSvg=e=>`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="
 const mini=$('#mini').getContext('2d');
 function hud(){
   const inG=hero&&run&&!(menu&&menu.title);$('#hearts').innerHTML=inG?[...Array(run.max)].map((_,i)=>heart(hero.hp>=i+1?1:hero.hp>=i+.5?.5:0)).join(''):'';$('#hearts').setAttribute('aria-label',inG?hero.hp+' of '+run.max+' hearts':'Hearts');$('#hearts').setAttribute('aria-hidden',String(!inG));
-  $('#wave').innerHTML=inG&&run.trial?(4-run.turns)+(run.turns===3?' move left':' moves left'):inG?`<span>${ACTS[run.act].n} · </span>${run.stop===3?'Boss':run.stop+1+' of 4'}`:'';$('#score').textContent=inG?run.score:'';$('#pause').style.visibility=mode==='menu'?'hidden':'visible';
+  $('#wave').innerHTML=inG&&run.trial?(trialDef().limit-run.turns)+(run.turns===trialDef().limit-1?' move left':' moves left'):inG?`<span>${ACTS[run.act].n} · </span>${run.stop===3?'Boss':run.stop+1+' of 4'}`:'';$('#score').textContent=inG?run.score:'';$('#pause').style.visibility=mode==='menu'?'hidden':'visible';
   $('#mini').style.display=$('#cur').style.display=inG?'':'none';
   if(inG){const h=hero.head;mini.drawImage(artOf(h),0,0);$('#cur b').textContent=nameOf(h);$('#cur small').innerHTML=h.els.map(elSvg).join('')+(h.els.length?(h.mix?`Power +${h.mix}`:h.els.length>1?'':EL[h.els[0]].n):'No element');
     const m=h.c==='blit'?0:Math.max(chargesFor(h.c),h.n);$('#pips').innerHTML=h.c==='blit'?'':h.n>0?[...Array(m)].map((_,i)=>`<i class="${i<h.n?'f':''}"></i>`).join(''):'Empty';
@@ -999,9 +1004,9 @@ function sayTarget(){
   const e=scan.list[scan.i];if(!e)return;const a=actionFor(e),how=cfg.sw===1?'Press your switch':'Press your Select switch',h=hero.head;
   if(run.trial&&a==='menu')return say('Pause trial','Resume, restart or quit to title.');
   if(run.trial&&typeof e!=='string'){
-    const left=4-run.turns, moves=left+(left===1?' move left.':' moves left.');
+    const left=trialDef().limit-run.turns, moves=left+(left===1?' move left.':' moves left.');
     if(a==='rip')return say('Rip '+nameOf(e.head),moves+' '+(h.c!=='blit'&&h.n?'Makes '+nameOf(fuse(h,e.head))+'.':'No charge for a remix.'));
-    return say(nameOf(h)+' on '+e.k.n,moves+' '+nameOf(e.head)+' head. '+(e.shield?'Shield blocks one hit.':foretell(e).get(e)?.res==='Glitch'?'Ready to rip after this hit.':h.n+' charges left.'))
+    return say(nameOf(h)+' on '+e.k.n,moves+' '+nameOf(e.head)+' head. '+(e.shield?(tricksOf(h).includes('laser')&&h.n>0?'Hits through the raised shield.':'Shield blocks one hit.'):foretell(e).get(e)?.res==='Glitch'?'Ready to rip after this hit.':h.n+' charges left.'))
   }
   if(a==='menu')return say('Open the menu','Pause, options, or see your upgrades.');
   if(a==='dodge')return say('Dodge','Every attack on 1 misses you. Robots that miss take double damage.');
@@ -1111,7 +1116,7 @@ function bookHtml([k,from,n]){const el=$('#book');el.innerHTML='';const own=c=>(
 function book(back,i=0){const per=innerWidth<=760||innerHeight<=600?2:4,parts=4/per,N=BOOK.length*parts,k=BOOK[Math.floor(i/parts)],pt=i%parts;
   const pairs=pairsFor(k,pt*per,per),pin=tracking();
   const track=pin||pairs.some(id=>!cfg.found[id])?[{n:pin?'Tracking':'Track a remix',f:()=>pinMenu(pairs,()=>book(back,i))}]:[];
-  openMenu({h:W_[k].n+(parts>1?` ${pt+1}/${parts}`:''),book:[k,pt*per,per],items:[{n:'Next',f:()=>book(back,(i+1)%N)},...track,...(!run?[{n:'Remix trial',f:trialBrief}]:[]),{n:'Back',f:back}],auto:!run,say:'Remix book',say2:`You’ve found ${found()} of ${NSEC} secrets. The head you rip decides the attack. The one you were wearing adds its trick.`})}
+  openMenu({h:W_[k].n+(parts>1?` ${pt+1}/${parts}`:''),book:[k,pt*per,per],items:[{n:'Next',f:()=>book(back,(i+1)%N)},...track,...(!run?[{n:'Remix trials',f:()=>trialSelect(()=>book(back,i))}]:[]),{n:'Back',f:back}],auto:!run,say:'Remix book',say2:`You’ve found ${found()} of ${NSEC} secrets. The head you rip decides the attack. The one you were wearing adds its trick.`})}
 const PAGES=['moves','rip','element','remix','dodge'];
 function help(i,back){
   const key=PAGES[i],p=HELP[key],last=i===PAGES.length-1;
@@ -1124,29 +1129,49 @@ function help(i,back){
 function cards(l,done){if(!l.length)return done();const k=l[0],p=HELP[k]||{h:KIND[k].boss?ACTS[run.act].bn:'New robot: '+KIND[k].n,s:k==='eye'?'Eye shoots and Ear hits hard. Knock one out and the other wakes it up three moves later.\nGet them both down at once, then rip.':KIND[k].d,pic:foePic(k)};
   cfg.seen[k]=1;save();openMenu({h:p.h,s:p.s,pic:p.pic,items:[{n:KIND[k]&&KIND[k].boss?'Fight':'Got it',f:()=>cards(l.slice(1),done)}]})}
 
-/* Remix trial. Start directly in combat, bypassing campaign checkpoints and rewards. */
-const trialGoal='Hit Shield with Sonic tsunami in four moves. Start with Wave. Keep a charge to remix.';
-function trialBrief(){
-  const best=cfg.tsunamiBest;
-  openMenu({h:'Sonic tsunami',s:trialGoal+(best?' Best: '+best+' moves.':' No timer.'),
-    items:[{n:'Start trial',f:startTrial},{n:'Hint',f:trialHint},{n:'Back',f:()=>book(titleMenu)}]})
+/* Remix trials start directly in combat, bypassing campaign checkpoints and rewards. */
+const TRIALS={
+  tsunami:{name:'Sonic tsunami',limit:4,best:'tsunamiBest',remix:'boom+wave',head:'wave',
+    goal:'Hit Shield with Sonic tsunami in four moves. Start with Wave. Keep a charge to remix.',
+    prompt:'Hit Shield in four moves',hintTitle:'Sound and water',
+    hint:'Hit the Grunt with Wave. Rip its Boombox while Wave still has charge. Then aim the remix at Shield.',
+    success:n=>'Sonic tsunami hit Shield in '+n+' moves.',
+    setup:[['shield','cats',-.29,0,3],['walk','boom',.36,0,1]]},
+  stampede:{name:'Stampede',limit:3,best:'stampedeBest',remix:'boom+lava',head:'lava',charges:2,
+    goal:'Pierce both raised shields with one Stampede in three moves. Start with Eruption and two charges.',
+    prompt:'Pierce both raised shields',hintTitle:'Save the shields',hint:'Target the Grunt with Eruption first. Rip its Boombox with your last charge intact. Stampede hits both Shields and pierces them; do not hit either shield first.',
+    success:n=>'Stampede pierced both raised shields in '+n+' moves.',
+    setup:[['shield','cats',-.31,-.20,4],['shield','sword',-.31,.20,4],['walk','boom',.36,0,2]]}
+};
+const trialDef=()=>TRIALS[run.trial];
+function trialSelect(back=()=>book(titleMenu)){
+  openMenu({h:'Remix trials',s:'Practise different remixes. No timer, unlimited retries, separate records.',
+    items:[...Object.entries(TRIALS).map(([id,t])=>({n:t.name,em:cfg[t.best]?'Best: '+cfg[t.best]:'Unsolved',
+      d:id==='tsunami'?'Hit Shield in four moves.':'Pierce two shields in three moves.',f:()=>trialBrief(id,back)})),{n:'Back',f:back}]})
 }
-function trialHint(){
-  openMenu({h:'Sound and water',s:'Hit the Grunt with Wave. Rip its Boombox while Wave still has charge. Then aim the remix at Shield.',
-    items:[{n:'Start trial',f:startTrial},{n:'Back',f:trialBrief}]})
+function trialBrief(id,back=()=>book(titleMenu)){
+  const t=TRIALS[id],best=cfg[t.best];
+  openMenu({h:t.name,s:t.goal+(best?' Best: '+best+' moves.':' No timer.'),
+    items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Hint',f:()=>trialHint(id,back)},{n:'Back',f:()=>trialSelect(back)}]})
 }
-function startTrial(){
+function trialHint(id,back=()=>book(titleMenu)){
+  const t=TRIALS[id];
+  openMenu({h:t.hintTitle,s:t.hint,items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Back',f:()=>trialBrief(id,back)}]})
+}
+function startTrial(id){
+  const t=TRIALS[id];
   initRun(0,0);
-  run.trial=true;
-  run.node={type:'fight',q:[],th:{n:'Sonic tsunami'}};
+  run.trial=id;
+  run.node={type:'fight',q:[],th:{n:t.name}};
   fight(run.node);
-  // Opposite sides keep the two targets out of one another’s beam.
+  // Targets are separated so the initial weapon need not hit a shield.
   opening=0;
   const head=c=>({...headOf(c,'water'),p:'Mana'});
-  hero.head={...head('wave'),n:chargesFor('wave')};
-  for(const [type,c,side,hp] of [['shield','cats',-.29,3],['walk','boom',.36,1]]){
+  hero.head={...head(t.head),n:t.charges??chargesFor(t.head)};
+  for(const [type,c,side,dy,hp] of t.setup){
     const e=mkFoe(type);
-    Object.assign(e,{head:head(c),hp,mhp:hp,x:hero.x+side*W,y:hero.y,z:0,st:'walk',v:type==='walk'?94:79});
+    Object.assign(e,{head:head(c),hp,mhp:hp,x:hero.x+side*W,y:hero.y+dy*Hh,z:0,st:'walk',v:type==='walk'?94:79,
+      trialShield:id==='stampede'&&type==='shield'});
     e.look.acc=W_[c].acc;
     inB(e);foes.push(e)
   }
@@ -1154,20 +1179,30 @@ function startTrial(){
 }
 function trialPause(){
   if(mode!=='pick')return;
-  openMenu({h:'Trial paused',pause:1,s:trialGoal,items:[
-    {n:'Keep playing',f:resume},{n:'Restart trial',f:startTrial},{n:'Quit to title',f:goTitle},...exitItem()]})
+  const id=run.trial,t=trialDef();
+  openMenu({h:'Trial paused',pause:1,s:t.goal,items:[
+    {n:'Keep playing',f:resume},{n:'Restart trial',f:()=>startTrial(id)},{n:'Quit to title',f:goTitle},...exitItem()]})
+}
+function trialLostShield(){
+  return run.trial==='stampede'&&foes.some(e=>e.trialShield&&(e.dead||!e.shield)&&!e.trialPierced)
+}
+function trialFinished(){
+  const t=trialDef();
+  return run.connected||hero.hp<=0||run.turns>=t.limit||trialLostShield()||
+    !alive().some(e=>e.t==='shield')||!alive().some(e=>e.t==='walk')&&hero.head.c!==t.remix;
 }
 function trialResult(){
-  const n=run.turns;
+  const id=run.trial,t=trialDef(),n=run.turns;
   if(run.connected){
     sfx.win();
-    if(!cfg.tsunamiBest||n<cfg.tsunamiBest){cfg.tsunamiBest=n;save()}
+    if(!cfg[t.best]||n<cfg[t.best]){cfg[t.best]=n;save()}
   }
-  const reason=hero.head.c==='boom+wave'?'You made the remix. Leave one move to fire it.':
-    !hero.head.n?'Wave needs a charge left when you rip.':'Try the robot carrying sound before tackling Shield.';
+  const reason=trialLostShield()?'A shield was spent too early. Leave both raised for Stampede.':
+    hero.head.c===t.remix?'You made the remix. Leave one move to fire it.':
+    !hero.head.n?'Keep a charge left when you rip.':id==='stampede'?'Try the Boombox Grunt before tackling either Shield.':'Try the robot carrying sound before tackling Shield.';
   openMenu({h:run.connected?'Trial complete':'Try another route',
-    s:run.connected?'Sonic tsunami hit Shield in '+n+' moves. Best: '+cfg.tsunamiBest+'.':reason,
-    items:[{n:'Retry',f:startTrial},...(!run.connected?[{n:'Hint',f:()=>{run=hero=null;trialHint()}}]:[]),
+    s:run.connected?t.success(n)+' Best: '+cfg[t.best]+'.':reason,
+    items:[{n:'Retry',f:()=>startTrial(id)},...(!run.connected?[{n:'Hint',f:()=>{run=hero=null;trialHint(id)}}]:[]),
       {n:'Back to title',f:goTitle},...exitItem()]})
 }
 
@@ -1197,7 +1232,7 @@ function fight(n){closeMenu();
   foes=[];fx=[];bits=[];words=[];queue=n.q.slice();opening=boss?(run.act===1?4:3):3+(run.diff&&run.act?1:0);maxLive=D.max+(run.act>1?1:0);bossT=1;spawnT=.2;clearT=0;chain=0;
   Object.assign(hero,{x:W/2,y:Hh/2+70,z:0,vx:0,vy:0,face:1,walk:0,punch:0,pop:0,dash:null,cd:0,evade:0,guarded:0,ph:0,look:heroLook(run.who),head:bare()});
   if(run.head){hero.head={...run.head,n:chargesFor(run.head.c)};run.head=null}else if(mods.hot){const h=headOf(pick(POOL[run.act]));h.n=chargesFor(h.c);hero.head=h}
-  const f=boss?A.bf:A.f[run.stop%2],c=boss?A.bc:A.c[run.stop%2];floorC=floorOf(f,c);mode='wait';banner(run.trial?'Sonic tsunami':boss?A.bn:n.th.n,run.trial?'Hit Shield in four moves':boss?'Boss fight':`${A.n}${n.type==='elite'?' · tough crowd':''}`);hud()}
+  const f=boss?A.bf:A.f[run.stop%2],c=boss?A.bc:A.c[run.stop%2];floorC=floorOf(f,c);mode='wait';banner(run.trial?trialDef().name:boss?A.bn:n.th.n,run.trial?trialDef().prompt:boss?'Boss fight':`${A.n}${n.type==='elite'?' · tough crowd':''}`);hud()}
 function signal(){const l=shuffle([
   {n:'Feed it a heart',d:'Lose a heart for good. Take a rare upgrade.',ok:()=>run.max>2,f(){run.max--;hero.hp=Math.min(hero.hp,run.max);choose(1,'The Static takes it','Pick a rare upgrade.')}},
   {n:'Turn the dial',d:'Even odds: a free upgrade, or lose one and a half hearts.',ok:()=>hero.hp>1.5,f(){if(Math.random()<.5)choose(0,'A clear signal','Pick an upgrade.');else{hero.hp-=1.5;sfx.ouch();openMenu({h:'Just static',s:'That hurt.',items:[{n:'Carry on',f:next}]})}}},
@@ -1234,7 +1269,7 @@ function tick(dt){
   if(menu){if(menu.title){demo.t+=dt;demo.p-=dt;if(demo.t>1.5){demo.t=0;demo.p=.35;demo.h=headOf(pick(['boom','hot','lava','cats','sword','squid','pizza','wave','cloud','psy','tree','laser']))}}}
   else if(run){words.forEach(w=>w.l+=dt);words=words.filter(w=>w.l<w.d);
     const k=mode==='pick'?combatTime():1;if(mode==='act')actT+=dt;if(k)step(dt*k);drops(dt);
-    if(run.trial&&!busy()&&(run.connected||hero.hp<=0||run.turns>=4||!alive().some(e=>e.t==='shield')||!alive().some(e=>e.t==='walk')&&hero.head.c!=='boom+wave'))return trialResult();
+    if(run.trial&&!busy()&&trialFinished())return trialResult();
     if(hero.hp<=0&&!busy()){down();return}
     if(mode==='act'&&!busy()&&actT>(combatTime()?.8:.3)&&(combatTime()||budget<=0)||actT>5)mode==='act'&&(mode='wait');
     if(!queue.length&&!alive().length&&!busy()){clearT+=dt;mode='wait';if(clearT>.9){won();return}}

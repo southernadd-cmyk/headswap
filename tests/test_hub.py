@@ -115,7 +115,8 @@ class Hub(unittest.TestCase):
             before = checkpoint()
             self.assertTrue(before)
             choose('Remix book')
-            choose('Remix trial')
+            choose('Remix trials')
+            choose('Sonic tsunami')
             self.assertIn('four moves', g.evaluate('heard.at(-1).text'))
             g.evaluate('HS.cfg.time=1')
             choose('Start trial')
@@ -159,6 +160,83 @@ class Hub(unittest.TestCase):
             self.assertEqual(self.cfg(again, 'tsunamiBest'), 3)
             _, other = self.open(ctx=pg.context, query='?hubProfile=' + ID[::-1])
             self.assertIsNone(self.cfg(other, 'tsunamiBest'))
+            pg.context.close()
+
+    def test_stampede_trial(self):
+        # Both switch modes and the narrow landscape layout.
+        for auto, size in [(True, (390, 780)), (False, (1200, 720)), (False, (844, 390))]:
+            pg, g = self.open(dict(autoScan=auto, waitForSpeech=False), size=size)
+            g.evaluate(FIGHT)
+            g.press('body', 'Escape')
+            choose = lambda name: g.evaluate("n=>HS.s.menu.items.find(i=>i.n===n).f()", name)
+            choose('Quit to title')
+            checkpoint = lambda: g.evaluate("localStorage.getItem(HS.HUB.key('headswap-run'))")
+            before = checkpoint()
+            g.evaluate("HS.cfg.time=1; HS.cfg.tsunamiBest=3")
+            def settle():
+                g.evaluate("for(let i=0;i<900&&!HS.s.menu&&HS.s.mode!=='pick';i++)HS.tick(1/60);HS.render()")
+            def select(target, menu=False):
+                if not menu: settle()
+                g.evaluate("""({target,menu})=>{
+                    for(let i=0;i<1800;i++){
+                        const e=HS.scan.list[HS.scan.i];
+                        if(menu?e?.n===target:e?.head?.c===target){HS.noDebounce();HS.press(2);return}
+                        if(HS.cfg.sw===1)HS.tick(1/60);
+                        else {HS.noDebounce();HS.press(1,true)}
+                    }
+                    throw Error('Missing selection '+target)
+                }""", dict(target=target,menu=menu))
+            select('Remix book',True)
+            select('Remix trials',True)
+            self.assertIn('Sonic tsunami',self.items(g))
+            select('Stampede',True)
+            self.assertIn('three moves',g.evaluate('heard.at(-1).text'))
+            select('Hint',True)
+            self.assertIn('last charge',g.inner_text('#ms'))
+            select('Start trial',True)
+            settle()
+            g.evaluate(TICK, 12)
+            self.assertEqual(g.evaluate('HS.s.run.turns'),0)
+            self.assertEqual(g.evaluate('HS.s.hero.head.n'),2)
+            self.assertEqual(g.evaluate("HS.s.foes.filter(e=>e.trialShield&&e.shield>0).length"),2)
+            # Spending a shield before the remix is not a successful piercing.
+            select('cats')
+            settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Try another route')
+            self.assertIn('shield was spent too early',g.inner_text('#ms'))
+            self.assertIsNone(self.cfg(g,'stampedeBest'))
+            select('Retry',True)
+            settle()
+            g.press('body','Escape')
+            select('Restart trial',True)
+            settle()
+            select('boom')
+            settle()
+            self.assertEqual(g.evaluate("HS.s.foes.find(e=>e.t==='walk').st"),'glitch')
+            self.assertEqual(g.evaluate('HS.s.hero.head.n'),1)
+            select('boom')
+            settle()
+            self.assertEqual(g.evaluate('HS.s.hero.head.c'),'boom+lava')
+            # The preview describes actual piercing, not the generic block.
+            g.evaluate("""for(let i=0;i<100&&HS.scan.list[HS.scan.i]?.head?.c!=='cats';i++){
+                if(HS.cfg.sw===1)HS.tick(HS.scan.t+.05);else{HS.noDebounce();HS.press(1,true)}
+            }""")
+            self.assertIn('Hits through the raised shield',g.inner_text('#say'))
+            select('cats')
+            settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Trial complete')
+            self.assertEqual(g.evaluate('HS.s.run.turns'),3)
+            self.assertEqual(g.evaluate("HS.s.foes.filter(e=>e.trialShield&&e.trialPierced&&e.shield===0&&e.hp<4).length"),2)
+            self.assertEqual(self.cfg(g,'stampedeBest'),3)
+            self.assertEqual(self.cfg(g,'tsunamiBest'),3)
+            select('Back to title',True)
+            self.assertEqual(checkpoint(),before)
+            self.assertEqual(self.cfg(g,'found'),{})
+            self.assertEqual(self.cfg(g,'time'),1)
+            _, again = self.open(ctx=pg.context)
+            self.assertEqual(self.cfg(again,'stampedeBest'),3)
+            _, other = self.open(ctx=pg.context,query='?hubProfile='+ID[::-1])
+            self.assertIsNone(self.cfg(other,'stampedeBest'))
             pg.context.close()
 
     def test_each_player_has_their_own_save(self):
