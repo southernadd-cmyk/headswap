@@ -8,6 +8,10 @@ Fight through robot encounters, combining attacks and upgrades to build a strong
 
 Between encounters, choose routes, visit repair shops or remix benches, and pick upgrades. Face bosses including Cool Cat, Eye and Ear and Dead Air. Different difficulty levels and routes provide reasons to replay. How to play and the Remix book explain the attacks and combinations from within the game.
 
+## Remix trial
+
+Choose **Remix book → Remix trial** from the title screen. In Sonic tsunami, you have four moves to combine Wave with another head and hit Shield with the remix. Time stops while you choose, even if you normally play with moving enemies. Try the optional hint or restart as often as you like. Your fewest moves are saved per profile. A trial starts fresh each time and leaves your campaign, discoveries and achievements alone.
+
 ## Switch controls and accessibility
 
 - **One switch:** wait for the highlight, then press your switch to choose.

@@ -62,6 +62,63 @@ class Hub(unittest.TestCase):
         press('Speech'); press('Switches'); pg.wait_for_timeout(100)
         self.assertEqual(pg.evaluate("[S['narbe-voice-settings'].ttsEnabled,S['narbe-scan-settings'].autoScan]"), [False, False])
 
+    def test_remix_trial(self):
+        for auto, size in [(True, (390, 780)), (False, (1200, 720))]:
+            pg, g = self.open(dict(autoScan=auto, waitForSpeech=False), size=size)
+            g.evaluate(FIGHT)
+            g.press('body', 'Escape')
+            choose = lambda name: g.evaluate("n=>HS.s.menu.items.find(i=>i.n===n).f()", name)
+            choose('Quit to title')
+            checkpoint = lambda: g.evaluate("localStorage.getItem(HS.HUB.key('headswap-run'))")
+            before = checkpoint()
+            self.assertTrue(before)
+            choose('Remix book')
+            choose('Remix trial')
+            self.assertIn('four moves', g.evaluate('heard.at(-1).text'))
+            g.evaluate('HS.cfg.time=1')
+            choose('Start trial')
+            def settle():
+                g.evaluate("for(let i=0;i<720&&!HS.s.menu&&HS.s.mode!=='pick';i++)HS.tick(1/60);HS.render()")
+            def move(target):
+                settle()
+                g.evaluate("""target=>{
+                    for(let i=0;i<1500;i++){
+                        if(HS.scan.list[HS.scan.i]?.t===target){HS.noDebounce();HS.press(2);return}
+                        if(HS.cfg.sw===1)HS.tick(1/60);
+                        else {HS.noDebounce();HS.press(1,true)}
+                    }
+                    throw Error('Missing target '+target)
+                }""", target)
+            settle()
+            g.evaluate(TICK, 12)
+            self.assertEqual(g.evaluate('HS.s.run.turns'), 0)
+            for target in ('shield','shield','shield','walk'):
+                if g.evaluate('!!HS.s.menu'): break
+                move(target)
+                settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'), 'Try another route')
+            for moves in (4, 3):
+                choose('Retry')
+                if moves == 4: move('shield')
+                move('walk')
+                move('walk')
+                settle()
+                self.assertEqual(g.evaluate('HS.s.hero.head.c'), 'boom+wave')
+                move('shield')
+                settle()
+                self.assertEqual(g.evaluate('HS.s.menu.h'), 'Trial complete')
+                self.assertEqual(self.cfg(g, 'tsunamiBest'), moves)
+            choose('Back to title')
+            self.assertEqual(checkpoint(), before)
+            self.assertEqual(self.cfg(g, 'found'), {})
+            self.assertEqual(self.cfg(g, 'time'), 1)
+            self.assertEqual(self.items(g)[0], 'Carry on')
+            _, again = self.open(ctx=pg.context)
+            self.assertEqual(self.cfg(again, 'tsunamiBest'), 3)
+            _, other = self.open(ctx=pg.context, query='?hubProfile=' + ID[::-1])
+            self.assertIsNone(self.cfg(other, 'tsunamiBest'))
+            pg.context.close()
+
     def test_each_player_has_their_own_save(self):
         pg, g = self.open(); g.evaluate(FIGHT + "HS.cfg.best={1:77};HS.press")
         g.evaluate("HS.s.run.score=5;HS.enter({type:'repair'})")
