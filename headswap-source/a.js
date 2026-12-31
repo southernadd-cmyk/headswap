@@ -132,6 +132,13 @@ function fuse(old,h){const A=old.b||old.c,B=h.b||h.c,s=secOf(A,B),q=old.q||old.p
   const c=s||B;return{c,b:B,p:s?W_[s].a:q,q,els:[...new Set([...old.els,...h.els])],mix:Math.min(4,old.mix+h.mix+1+mods.remix+(A===B?1:0)),dbl:A===B&&!s?1:0,tr,n:chargesFor(c)}}
 const nameOf=h=>W_[h.c].sec||!(h.mix&&NOUN[h.c])?W_[h.c].n:([h.dbl?'double':'',...(h.tr||[]).map(t=>TR[t].a.toLowerCase()),NOUN[h.c]].filter(Boolean).join(' ')).replace(/^./,c=>c.toUpperCase());
 const descOf=h=>[W_[h.c].d,...(W_[h.c].sec||h.c==='glove'?[]:(h.tr||[]).map(t=>TR[t].d))].join(' ');
+// A pin belongs to the player's book, independent of the current run.
+const tracking=()=>Object.hasOwn(SEC,cfg.pin)&&!cfg.found[cfg.pin]?cfg.pin:null;
+function discover(c){
+  cfg.found[c]=1;
+  if(cfg.pin===c)delete cfg.pin;
+  save()
+}
 const found=()=>Object.keys(cfg.found).filter(k=>SEC[k]).length;
 const artOf=h=>art(W_[h.c].a,h.p);
 const elNames=h=>h.els.map(e=>EL[e].n).join(' + ');
@@ -425,7 +432,7 @@ function puddle(x,y,c){let age=0,tk=0;fx.push({t:0,step(dt,ed){this.t+=dt;age+=e
 function throwHead(h,e){sfx.whoosh();const to={x:e.x,y:e.y};lob(hero.x,hero.y,130,to,.38,(g,t)=>{g.rotate(t*13);tv(g,h,.9,{acc:'ant'})},(x,y)=>{shards(x,y,30,h,1.2);const v=area(to,140+mods.bomb);puff(x,y,20,(140+mods.bomb)*.95,'#ff8a1f');kick(12);sfx.boom();v.forEach(f=>hit(f,calc(3+mods.bombd,h,f),{els:h.els,from:to,k:300,pierce:1}));word(x,y-120,'Kaboom!','#ffe21f',42)})}
 function wear(h,from){const old=hero.head,remix=old.c!=='blit'&&old.n>0&&from!=='loot';
   hero.head=remix?fuse(old,h):{...h,n:from==='loot'?h.n:chargesFor(h.c)};hero.pop=.35;remix?sfx.remix():sfx.rip();if(remix){run.remixed++;if(!run.trial)HUB.award('first-remix')}const c=hero.head.c,s=remix&&W_[c].sec;
-  if(s&&!run.trial){HUB.secret(c);run.secrets=(run.secrets||0)+1;run.score+=300;if(!cfg.found[c]){cfg.found[c]=1;save();banner(W_[c].n+'!','Secret remix. '+W_[c].d);return}}
+  if(s&&!run.trial){HUB.secret(c);run.secrets=(run.secrets||0)+1;run.score+=300;if(!cfg.found[c]){discover(c);banner(W_[c].n+'!','Secret remix. '+W_[c].d);return}}
   word(hero.x,hero.y-215,remix?nameOf(hero.head)+'!':'Rip!','#ffe21f',s?50:remix?38:46)}
 function ripHead(e){const p=beside(e),old=hero.head,q=oldHead(e);dashTo(p.x,p.y,.22,()=>{
   if(e.boss){e.dead=1;run.score+=1500;shards(e.x,e.y,150*e.s,e.head,3);for(let i=0;i<6;i++)puff(e.x+rnd(120,-120),e.y,rnd(300),90,pick(['#ffe21f','#ff8a1f','#fff']));kick(18);sfx.rip();sfx.boom();word(e.x,e.y-190*e.s,'Ripped!','#ffe21f',64);run.ripped++;return}
