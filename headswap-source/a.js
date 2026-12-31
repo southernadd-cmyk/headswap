@@ -355,12 +355,22 @@ const beside=e=>{const a0=ang(e,hero),r=e.boss?140:100;for(const o of[0,.7,-.7,1
 function strike(p,i,h,o={}){const f=p.f;if(f.dead||i>=p.hits.length)return;const t=tricksOf(h),was=f.st==='glitch',q={els:h.els,...o},one=f.sid!==actId;f.sid=actId;
   if(t.includes('hot'))q.soft=1;if(t.includes('laser'))q.pierce=1;if(t.includes('glove'))q.exec=1;if(t.includes('wave')&&q.k!==0)q.push=Math.max(q.push||0,900);
   if(run.trial==='tsunami'&&h.c==='boom+wave'&&f.t==='shield')run.connected=true;
-  const piercing=run.trial==='stampede'&&h.c==='boom+lava'&&f.trialShield&&f.shield>0&&q.pierce, hp=f.hp;
+  const piercing=run.trial==='stampede'&&h.c==='boom+lava'&&f.trialShield&&f.shield>0&&q.pierce, hp=f.hp, exposed=f.open>0;
   hit(f,calc(p.hits[i],h,f,i),q);const up=!f.dead&&f.st!=='glitch';
   if(piercing&&f.shield===0&&f.hp<hp&&!f.trialPierced){
     f.trialPierced=true;
     run.connected=foes.filter(e=>e.trialShield&&e.trialPierced).length===2;
   }
+  // Each challenge records actual combat events, never forecast damage.
+  if(run.trial==='crystal'&&h.c==='laser+sword'&&f.hp<hp){
+    if(!f.trialMark)run.trialMiss=true;
+    else if(++f.trialHits===2)run.trialCount=(run.trialCount||0)+1;
+    run.connected=run.trialCount===2&&!run.trialMiss;
+  }
+  if(run.trial==='crash'&&h.c==='boom+cloud'&&f.trialMark&&exposed&&f.hp<hp&&f.hp<=0&&!f.trialFollow){
+    f.trialFollow=true;run.trialCount=(run.trialCount||0)+1;run.connected=run.trialCount===2;
+  }
+  if(run.trial==='catfood'&&h.c==='cats+hot'&&f.trialMark&&f.st==='glitch')f.trialSoftened=true;
   if(!was&&!up&&t.includes('pizza')&&h.ref!==actId&&hero.head===h){h.ref=actId;h.n++;word(hero.x,hero.y-235,'Charge back!','#ffe21f',32);hud()}
   if(!one)return;
   if(t.includes('lava')&&(h.lvId!==actId||h.lv<3)){h.lv=h.lvId===actId?h.lv+1:1;h.lvId=actId;const c=[tint(h),h.els.includes('fire')?'#ffd21f':'#ffffff'];at(.2,()=>puddle(f.x,f.y,c))}
@@ -442,7 +452,7 @@ function wear(h,from){const old=hero.head,remix=old.c!=='blit'&&old.n>0&&from!==
 function ripHead(e){const p=beside(e),old=hero.head,q=oldHead(e);dashTo(p.x,p.y,.22,()=>{
   if(e.boss){e.dead=1;run.score+=1500;shards(e.x,e.y,150*e.s,e.head,3);for(let i=0;i<6;i++)puff(e.x+rnd(120,-120),e.y,rnd(300),90,pick(['#ffe21f','#ff8a1f','#fff']));kick(18);sfx.rip();sfx.boom();word(e.x,e.y-190*e.s,'Ripped!','#ffe21f',64);run.ripped++;return}
   hero.punch=.3;takeHead(e);if(q)throwHead(old,q);hud()})}
-function takeHead(e){if(!run.trial)HUB.award('first-rip');run.ripped++;e.dead=1;chain++;run.score+=150*Math.min(chain,9);charge(12);puff(e.x,e.y,60*e.s,70,'#ffe21f');kick(9);
+function takeHead(e){if(run.trial==='catfood'&&e.trialMark&&e.trialSoftened){run.trialCount=(run.trialCount||0)+1;run.connected=run.trialCount===2;}if(!run.trial)HUB.award('first-rip');run.ripped++;e.dead=1;chain++;run.score+=150*Math.min(chain,9);charge(12);puff(e.x,e.y,60*e.s,70,'#ffe21f');kick(9);
   bits.push(...[...Array(10)].map(()=>({x:e.x,y:e.y,z:80*e.s,vx:rnd(260,-260),vy:rnd(120,-120),vz:rnd(420,160),c:pick([e.look.coat,e.look.pants,'#8b98a5']),s:rnd(15,8),l:1.1})));
   wear(e.head,e.loot?'loot':'');if(mods.juice)heal(.5);if(mods.shock)others(e).forEach(f=>{if(dist(f,e)<170)hit(f,2,{from:e,soft:1,push:420})});hud()}
 const threats=()=>live().some(e=>!e.turned&&(e.st==='wind'||e.st==='aim'))||fx.some(f=>f.shot);
