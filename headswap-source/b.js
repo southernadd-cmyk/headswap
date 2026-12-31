@@ -181,7 +181,7 @@ const elSvg=e=>`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="
 const mini=$('#mini').getContext('2d');
 function hud(){
   const inG=hero&&run&&!(menu&&menu.title);$('#hearts').innerHTML=inG?[...Array(run.max)].map((_,i)=>heart(hero.hp>=i+1?1:hero.hp>=i+.5?.5:0)).join(''):'';$('#hearts').setAttribute('aria-label',inG?hero.hp+' of '+run.max+' hearts':'Hearts');$('#hearts').setAttribute('aria-hidden',String(!inG));
-  $('#wave').innerHTML=inG?`<span>${ACTS[run.act].n} · </span>${run.stop===3?'Boss':run.stop+1+' of 4'}`:'';$('#score').textContent=inG?run.score:'';$('#pause').style.visibility=mode==='menu'?'hidden':'visible';
+  $('#wave').innerHTML=inG&&run.trial?(4-run.turns)+(run.turns===3?' move left':' moves left'):inG?`<span>${ACTS[run.act].n} · </span>${run.stop===3?'Boss':run.stop+1+' of 4'}`:'';$('#score').textContent=inG?run.score:'';$('#pause').style.visibility=mode==='menu'?'hidden':'visible';
   $('#mini').style.display=$('#cur').style.display=inG?'':'none';
   if(inG){const h=hero.head;mini.drawImage(artOf(h),0,0);$('#cur b').textContent=nameOf(h);$('#cur small').innerHTML=h.els.map(elSvg).join('')+(h.els.length?(h.mix?`Power +${h.mix}`:h.els.length>1?'':EL[h.els[0]].n):'No element');
     const m=h.c==='blit'?0:Math.max(chargesFor(h.c),h.n);$('#pips').innerHTML=h.c==='blit'?'':h.n>0?[...Array(m)].map((_,i)=>`<i class="${i<h.n?'f':''}"></i>`).join(''):'Empty';
@@ -192,6 +192,12 @@ const hearts=n=>n===1?'1 heart':n+' hearts';
 const sayMix=(t,m)=>say(`${W_[m.c].sec?(cfg.found[m.c]?'Secret':'New secret'):t}: ${nameOf(m)}`,`${descOf(m)} ${elNames(m)}, power +${m.mix}.`);
 function sayTarget(){
   const e=scan.list[scan.i];if(!e)return;const a=actionFor(e),how=cfg.sw===1?'Press your switch':'Press your Select switch',h=hero.head;
+  if(run.trial&&a==='menu')return say('Pause trial','Resume, restart or quit to title.');
+  if(run.trial&&typeof e!=='string'){
+    const left=4-run.turns, moves=left+(left===1?' move left.':' moves left.');
+    if(a==='rip')return say('Rip '+nameOf(e.head),moves+' '+(h.c!=='blit'&&h.n?'Makes '+nameOf(fuse(h,e.head))+'.':'No charge for a remix.'));
+    return say(nameOf(h)+' on '+e.k.n,moves+' '+nameOf(e.head)+' head. '+(e.shield?'Shield blocks one hit.':foretell(e).get(e)?.res==='Glitch'?'Ready to rip after this hit.':h.n+' charges left.'))
+  }
   if(a==='menu')return say('Open the menu','Pause, options, or see your upgrades.');
   if(a==='dodge')return say('Dodge','Every attack on 1 misses you. Robots that miss take double damage.');
   if(a==='over')return say('Overload','Hits every robot, stops their attacks and recharges your head.');
@@ -207,7 +213,7 @@ function sayTarget(){
 /* ---------- scanning: one system for menus and fights ---------- */
 function setScan(list,i=0){scan.list=list;scan.i=scan.from=i;scan.loops=0;scan.braked=scan.parked=scan.blank=false;if(canPark())rest(true);else arrive(true)}
 /* the hub's parking: the highlight rests until a press wakes it. Never while the robots are moving */
-const canPark=()=>HUB.on&&cfg.sw===1&&AID.parking!=='off'&&scan.list.length>1&&(menu?!menu.any:!cfg.time);
+const canPark=()=>HUB.on&&cfg.sw===1&&AID.parking!=='off'&&scan.list.length>1&&(menu?!menu.any:!combatTime());
 function rest(park){scan.i=-1;scan.parked=park;scan.blank=!park;scan.dwell=scan.t=cfg.scan;scan.see=null;for(const b of $('#list').children)b.classList.remove('on');$('#pause').classList.remove('on');restSay();if(!park)speak('Park')}
 const restSay=()=>scan.parked?say('Parked','Press your switch to start.'):say('Park','Press now to rest the highlight here.');
 function brake(){scan.braked=!scan.braked;sfx.ok();if(scan.braked){say('Paused: '+(menu?menu.items[scan.i].n:$('#say b').textContent),'Press your Next switch to resume. Press your switch to choose.');speak('Paused')}else if(menu)menuSay();else sayTarget()}
@@ -227,7 +233,7 @@ function advance(){
   let i=scan.i+1;while(i<scan.list.length&&!okT(scan.list[i]))i++;
   if(i>=scan.list.length){scan.loops++;scan.list=targets();i=0;if(!scan.list.length){mode='wait';return}if(wrapRest())return}else scan.blank=false;
   scan.i=i;arrive()}
-function startPick(){scan.loops=0;if(!cfg.time)hero.evade=0;if(!live().some(okT)){mode='wait';return}mode='pick';setScan(targets());hud()}
+function startPick(){scan.loops=0;if(!combatTime())hero.evade=0;if(!live().some(okT)){mode='wait';return}mode='pick';setScan(targets());hud()}
 const autoScan=()=>cfg.sw===1||!!(menu&&menu.auto&&(!HUB.on||menu.any)); /* the hub already knows how many switches there are */
 let lastH='',heardHp=null;const SEL={yellow:'',cyan:'#19e6ff',white:'#ffffff',pink:'#ff9ad5'};
 const AID={brake:true,wait:true,parking:'off',loops:2,solo:false,hc:false,big:false,sel:''},VO={rate:1,pitch:1,volume:1,voiceName:null,voiceIndex:0},TALK={until:0,id:0};
@@ -278,7 +284,7 @@ const BOOK=Object.keys(TR);
 const pic32=(g2,h)=>{const c=document.createElement('canvas');c.width=c.height=32;if(h)c.getContext('2d').drawImage(artOf(h),0,0);else{const g=c.getContext('2d');g.fillStyle='#3a342d';g.fillRect(0,0,32,32);g.fillStyle='#fff';for(const[x,y,w,q]of[[11,7,10,3],[18,10,3,6],[14,14,6,3],[14,17,3,3],[14,22,3,3]])g.fillRect(x,y,w,q)}g2.append(c)};
 function bookHtml([k,from,n]){const el=$('#book');el.innerHTML='';const own=c=>({c,p:W_[c].a}),top=document.createElement('div');top.className='top';pic32(top,own(k));top.insertAdjacentHTML('beforeend',`<p><b>Attack</b> ${W_[k].d}<br><b>Trick</b> ${TR[k].a}. ${TR[k].d}</p>`);el.append(top);
   Object.keys(SEC).filter(s=>s.split('+').includes(k)).slice(from,from+n).forEach(s=>{const t=s.split('+'),o=t[0]===k?t[1]:t[0],r=document.createElement('div'),f=cfg.found[s];r.className='row';r.insertAdjacentHTML('beforeend','<i>+</i>');pic32(r,own(o));r.insertAdjacentHTML('beforeend','<i>=</i>');pic32(r,f?own(s):null);r.insertAdjacentHTML('beforeend',f?`<p><b>${SEC[s].n}</b> ${SEC[s].d}</p>`:`<p><b>???</b> ${W_[k].n} and ${W_[o].n}</p>`);el.append(r)})}
-function book(back,i=0){const per=innerWidth<=760||innerHeight<=600?2:4,parts=4/per,N=BOOK.length*parts,k=BOOK[Math.floor(i/parts)],pt=i%parts;openMenu({h:W_[k].n+(parts>1?` ${pt+1}/${parts}`:''),book:[k,pt*per,per],items:[{n:'Next',f:()=>book(back,(i+1)%N)},{n:'Back',f:back}],auto:!run,say:'Remix book',say2:`You’ve found ${found()} of ${NSEC} secrets. The head you rip decides the attack. The one you were wearing adds its trick.`})}
+function book(back,i=0){const per=innerWidth<=760||innerHeight<=600?2:4,parts=4/per,N=BOOK.length*parts,k=BOOK[Math.floor(i/parts)],pt=i%parts;openMenu({h:W_[k].n+(parts>1?` ${pt+1}/${parts}`:''),book:[k,pt*per,per],items:[{n:'Next',f:()=>book(back,(i+1)%N)},...(!run?[{n:'Remix trial',f:trialBrief}]:[]),{n:'Back',f:back}],auto:!run,say:'Remix book',say2:`You’ve found ${found()} of ${NSEC} secrets. The head you rip decides the attack. The one you were wearing adds its trick.`})}
 const PAGES=['moves','rip','element','remix','dodge'];
 function help(i,back){
   const key=PAGES[i],p=HELP[key],last=i===PAGES.length-1;
@@ -291,9 +297,57 @@ function help(i,back){
 function cards(l,done){if(!l.length)return done();const k=l[0],p=HELP[k]||{h:KIND[k].boss?ACTS[run.act].bn:'New robot: '+KIND[k].n,s:k==='eye'?'Eye shoots and Ear hits hard. Knock one out and the other wakes it up three moves later.\nGet them both down at once, then rip.':KIND[k].d,pic:foePic(k)};
   cfg.seen[k]=1;save();openMenu({h:p.h,s:p.s,pic:p.pic,items:[{n:KIND[k]&&KIND[k].boss?'Fight':'Got it',f:()=>cards(l.slice(1),done)}]})}
 
+/* Remix trial. Start directly in combat, bypassing campaign checkpoints and rewards. */
+const trialGoal='Hit Shield with Sonic tsunami in four moves. Start with Wave. Keep a charge to remix.';
+function trialBrief(){
+  const best=cfg.tsunamiBest;
+  openMenu({h:'Sonic tsunami',s:trialGoal+(best?' Best: '+best+' moves.':' No timer.'),
+    items:[{n:'Start trial',f:startTrial},{n:'Hint',f:trialHint},{n:'Back',f:()=>book(titleMenu)}]})
+}
+function trialHint(){
+  openMenu({h:'Sound and water',s:'Hit the Grunt with Wave. Rip its Boombox while Wave still has charge. Then aim the remix at Shield.',
+    items:[{n:'Start trial',f:startTrial},{n:'Back',f:trialBrief}]})
+}
+function startTrial(){
+  initRun(0,0);
+  run.trial=true;
+  run.node={type:'fight',q:[],th:{n:'Sonic tsunami'}};
+  fight(run.node);
+  // Opposite sides keep the two targets out of one another’s beam.
+  opening=0;
+  const head=c=>({...headOf(c,'water'),p:'Mana'});
+  hero.head={...head('wave'),n:chargesFor('wave')};
+  for(const [type,c,side,hp] of [['shield','cats',-.29,3],['walk','boom',.36,1]]){
+    const e=mkFoe(type);
+    Object.assign(e,{head:head(c),hp,mhp:hp,x:hero.x+side*W,y:hero.y,z:0,st:'walk',v:type==='walk'?94:79});
+    e.look.acc=W_[c].acc;
+    inB(e);foes.push(e)
+  }
+  hud()
+}
+function trialPause(){
+  if(mode!=='pick')return;
+  openMenu({h:'Trial paused',pause:1,s:trialGoal,items:[
+    {n:'Keep playing',f:resume},{n:'Restart trial',f:startTrial},{n:'Quit to title',f:goTitle},...exitItem()]})
+}
+function trialResult(){
+  const n=run.turns;
+  if(run.connected){
+    sfx.win();
+    if(!cfg.tsunamiBest||n<cfg.tsunamiBest){cfg.tsunamiBest=n;save()}
+  }
+  const reason=hero.head.c==='boom+wave'?'You made the remix. Leave one move to fire it.':
+    !hero.head.n?'Wave needs a charge left when you rip.':'Try the robot carrying sound before tackling Shield.';
+  openMenu({h:run.connected?'Trial complete':'Try another route',
+    s:run.connected?'Sonic tsunami hit Shield in '+n+' moves. Best: '+cfg.tsunamiBest+'.':reason,
+    items:[{n:'Retry',f:startTrial},...(!run.connected?[{n:'Hint',f:()=>{run=hero=null;trialHint()}}]:[]),
+      {n:'Back to title',f:goTitle},...exitItem()]})
+}
+
 /* ---------- the run ---------- */
-function newRun(){D=DIFF[cfg.diff];mods=freshMods();const max=D.hearts+WHO[cfg.who].hearts;run={diff:cfg.diff,who:cfg.who,act:0,stop:0,max,hp:max,over:0,mods,got:[],score:0,ripped:0,popped:0,remixed:0,turns:0,playT:0,tries:D.tries,head:null,node:null};
-  mods.fist=WHO[cfg.who].fist||0;hero={hp:max,head:bare(),x:0,y:0};enter({type:'fight',th:{n:'First contact',t:['walk']},first:1})}
+function initRun(diff,who){D=DIFF[diff];mods=freshMods();const max=D.hearts+WHO[who].hearts;run={diff,who,act:0,stop:0,max,hp:max,over:0,mods,got:[],score:0,ripped:0,popped:0,remixed:0,turns:0,playT:0,tries:D.tries,head:null,node:null};
+  mods.fist=WHO[who].fist||0;hero={hp:max,head:bare(),x:0,y:0}}
+function newRun(){initRun(cfg.diff,cfg.who);enter({type:'fight',th:{n:'First contact',t:['walk']},first:1})}
 const keep=()=>{run.hp=hero.hp;run.mods=mods;store.set('headswap-run',run)};
 function buildQueue(n){
   if(n.type==='boss')return[['coolcat','walk','walk'],['eye','ear','walk','shield'],['dead','walk','hop']][run.act];
@@ -316,7 +370,7 @@ function fight(n){closeMenu();
   foes=[];fx=[];bits=[];words=[];queue=n.q.slice();opening=boss?(run.act===1?4:3):3+(run.diff&&run.act?1:0);maxLive=D.max+(run.act>1?1:0);bossT=1;spawnT=.2;clearT=0;chain=0;
   Object.assign(hero,{x:W/2,y:Hh/2+70,z:0,vx:0,vy:0,face:1,walk:0,punch:0,pop:0,dash:null,cd:0,evade:0,guarded:0,ph:0,look:heroLook(run.who),head:bare()});
   if(run.head){hero.head={...run.head,n:chargesFor(run.head.c)};run.head=null}else if(mods.hot){const h=headOf(pick(POOL[run.act]));h.n=chargesFor(h.c);hero.head=h}
-  const f=boss?A.bf:A.f[run.stop%2],c=boss?A.bc:A.c[run.stop%2];floorC=floorOf(f,c);mode='wait';banner(boss?A.bn:n.th.n,boss?'Boss fight':`${A.n}${n.type==='elite'?' · tough crowd':''}`);hud()}
+  const f=boss?A.bf:A.f[run.stop%2],c=boss?A.bc:A.c[run.stop%2];floorC=floorOf(f,c);mode='wait';banner(run.trial?'Sonic tsunami':boss?A.bn:n.th.n,run.trial?'Hit Shield in four moves':boss?'Boss fight':`${A.n}${n.type==='elite'?' · tough crowd':''}`);hud()}
 function signal(){const l=shuffle([
   {n:'Feed it a heart',d:'Lose a heart for good. Take a rare upgrade.',ok:()=>run.max>2,f(){run.max--;hero.hp=Math.min(hero.hp,run.max);choose(1,'The Static takes it','Pick a rare upgrade.')}},
   {n:'Turn the dial',d:'Even odds: a free upgrade, or lose one and a half hearts.',ok:()=>hero.hp>1.5,f(){if(Math.random()<.5)choose(0,'A clear signal','Pick an upgrade.');else{hero.hp-=1.5;sfx.ouch();openMenu({h:'Just static',s:'That hurt.',items:[{n:'Carry on',f:next}]})}}},
@@ -335,7 +389,7 @@ function route(){
   const k=pick(pool),Bn=k==='elite'?{type:'elite',th:th[1]}:{type:k},o=[A,Bn];if(run.stop===2&&k!=='repair'&&hero.hp<=run.max/2)o.push({type:'repair'});
   const names=t=>[...new Set(t)].map(x=>KIND[x].n.toLowerCase()+'s').join(' and ').replace(/^./,c=>c.toUpperCase());
   openMenu({h:'Where next?',s:`${ACTS[run.act].n}. The boss is ${3-run.stop===1?'the next stop':'two stops away'}.`,items:[...o.map(n=>({...(n.type==='fight'?{n:n.th.n,d:`Fight. ${names(n.th.t)}. Win an upgrade.`}:n.type==='elite'?{n:n.th.n+', tougher',d:`Hard fight. ${names(n.th.t)}, plus a Champion. Win a rare upgrade.`}:n.type==='repair'?{n:'Repair shop',d:'No fight. Heal, or gain a heart.'}:n.type==='bench'?{n:'Remix bench',d:'No fight. Start the next one with a fused head.'}:{n:'Strange signal',d:'No fight. A gamble.'}),f:()=>enter(n)}))]})}
-function pauseMenu(at=0){const items=[{n:'Keep playing',f:resume},{n:'Your upgrades',f:build},{n:'Remix book',em:`${found()} of ${NSEC}`,f:()=>book(()=>pauseMenu(2),Math.max(0,BOOK.indexOf(hero.head.b||hero.head.c))*(innerWidth<=760||innerHeight<=600?2:1))},{n:'How to play',f:()=>help(0,()=>pauseMenu(3))},{n:'Options',f:()=>options(()=>pauseMenu(4))}];
+function pauseMenu(at=0){if(run.trial)return trialPause();const items=[{n:'Keep playing',f:resume},{n:'Your upgrades',f:build},{n:'Remix book',em:`${found()} of ${NSEC}`,f:()=>book(()=>pauseMenu(2),Math.max(0,BOOK.indexOf(hero.head.b||hero.head.c))*(innerWidth<=760||innerHeight<=600?2:1))},{n:'How to play',f:()=>help(0,()=>pauseMenu(3))},{n:'Options',f:()=>options(()=>pauseMenu(4))}];
   if(run.tries>0)items.push({n:'Restart this fight',d:run.tries>50?'':`Uses a retry. You have ${run.tries}.`,f:retry});items.push({n:'Quit to title',d:'You can carry on from the start of this fight.',f:goTitle},...exitItem());openMenu({h:'Paused',pause:1,at,items})}
 function build(){const c={};run.got.forEach(n=>c[n]=(c[n]||0)+1);const l=Object.keys(c);openMenu({h:'Your upgrades',s:l.length?l.map(n=>`${n}${c[n]>1?' ×'+c[n]:''}: ${UPS.find(u=>u.n===n).d}`).join('\n'):'None yet. Win a fight to get one.',items:[{n:'Back',f:()=>pauseMenu(1)}]})}
 function resume(){closeMenu();startPick();hud()}
@@ -352,9 +406,10 @@ function tick(dt){
   T+=dt;shake=Math.max(0,shake-dt*40);
   if(menu){if(menu.title){demo.t+=dt;demo.p-=dt;if(demo.t>1.5){demo.t=0;demo.p=.35;demo.h=headOf(pick(['boom','hot','lava','cats','sword','squid','pizza','wave','cloud','psy','tree','laser']))}}}
   else if(run){words.forEach(w=>w.l+=dt);words=words.filter(w=>w.l<w.d);
-    const k=mode==='pick'?cfg.time:1;if(mode==='act')actT+=dt;if(k)step(dt*k);drops(dt);
+    const k=mode==='pick'?combatTime():1;if(mode==='act')actT+=dt;if(k)step(dt*k);drops(dt);
+    if(run.trial&&!busy()&&(run.connected||hero.hp<=0||run.turns>=4||!alive().some(e=>e.t==='shield')||!alive().some(e=>e.t==='walk')&&hero.head.c!=='boom+wave'))return trialResult();
     if(hero.hp<=0&&!busy()){down();return}
-    if(mode==='act'&&!busy()&&actT>(cfg.time?.8:.3)&&(cfg.time||budget<=0)||actT>5)mode==='act'&&(mode='wait');
+    if(mode==='act'&&!busy()&&actT>(combatTime()?.8:.3)&&(combatTime()||budget<=0)||actT>5)mode==='act'&&(mode='wait');
     if(!queue.length&&!alive().length&&!busy()){clearT+=dt;mode='wait';if(clearT>.9){won();return}}
     else if(mode==='wait'&&opening<=0&&live().length&&!busy()&&!words.some(w=>w.big)&&!reading()&&!foes.some(e=>e.st==='drop'))startPick();
     if(opening>0&&!queue.length)opening=0;
@@ -380,7 +435,7 @@ addEventListener('pointerdown',e=>{ /* a mouse that just moved, or a finger, can
   press(e.button===2||(e.pointerType==='touch'&&e.clientX>innerWidth/2)?2:1)},{passive:false});
 const padWas={};
 function pads(){let l=[];try{l=navigator.getGamepads?navigator.getGamepads():[]}catch(e){}for(const p of l){if(!p)continue;p.buttons.forEach((b,i)=>{const k=p.index+':'+i;if(b.pressed&&!padWas[k])press(i%2?2:1);padWas[k]=b.pressed})}}
-addEventListener('blur',()=>{if(!menu&&hero&&cfg.time)pauseMenu()});
+addEventListener('blur',()=>{if(!menu&&hero&&combatTime())pauseMenu()});
 
 /* ---------- speech: reads out what's lit. New speech always cuts off the old ---------- */
 /* The hub lends its enhanced voice when the player has it on: SwitchHubSpeech, on a page from this same site. Otherwise the browser speaks. */
@@ -396,7 +451,7 @@ function speak(t){if(!cfg.talk)return;hush();t=t.replace(/\?\?\?/g,'Not found ye
   if(v)u.voice=v;u.rate=VO.rate;u.pitch=VO.pitch;u.volume=VO.volume;u.onend=u.onerror=()=>{if(id===TALK.id)TALK.until=0};
   TALK.until=performance.now()+Math.min(30000,1500+u.text.length*85/VO.rate);try{s.speak(u)}catch(e){TALK.until=0}}
 function hush(){TALK.id++;TALK.until=0;if(lent){const s=lent;lent=null;try{s.cancel(window)}catch(e){}}try{speechSynthesis.cancel()}catch(e){}}
-const waiting=()=>AID.wait&&(menu||!cfg.time)&&performance.now()<TALK.until; /* the highlight waits for speech, unless the robots don't */
+const waiting=()=>AID.wait&&(menu||!combatTime())&&performance.now()<TALK.until; /* the highlight waits for speech, unless the robots don't */
 const reading=()=>waiting()&&TALK.id===TALK.banner&&T<TALK.by; /* a banner is heard to its end before the turn starts, for eight seconds at most */
 const itemTalk=it=>[it.n,it.opt?optText(it.opt):it.em,it.d].filter(Boolean).join('. ')+'.';
 const menuTalk=()=>{const m=menu;if(m.h===lastH)return'';lastH=m.h;return[m.h,m.s,m.book?[...document.querySelectorAll('#book p')].map(p=>p.textContent).join('. '):''].filter(Boolean).join('. ')+'. '};

@@ -347,6 +347,7 @@ const beside=e=>{const a0=ang(e,hero),r=e.boss?140:100;for(const o of[0,.7,-.7,1
 /* every weapon lands its hits through here, so tricks work on all of them */
 function strike(p,i,h,o={}){const f=p.f;if(f.dead||i>=p.hits.length)return;const t=tricksOf(h),was=f.st==='glitch',q={els:h.els,...o},one=f.sid!==actId;f.sid=actId;
   if(t.includes('hot'))q.soft=1;if(t.includes('laser'))q.pierce=1;if(t.includes('glove'))q.exec=1;if(t.includes('wave')&&q.k!==0)q.push=Math.max(q.push||0,900);
+  if(run.trial&&h.c==='boom+wave'&&f.t==='shield')run.connected=true;
   hit(f,calc(p.hits[i],h,f,i),q);const up=!f.dead&&f.st!=='glitch';
   if(!was&&!up&&t.includes('pizza')&&h.ref!==actId&&hero.head===h){h.ref=actId;h.n++;word(hero.x,hero.y-235,'Charge back!','#ffe21f',32);hud()}
   if(!one)return;
@@ -423,13 +424,13 @@ function homing(p,i,h,n,size,sp,cat){let a=ang(hero,p.f)+(n-2)*.5;const f=p.f;fx
 function puddle(x,y,c){let age=0,tk=0;fx.push({t:0,step(dt,ed){this.t+=dt;age+=ed;tk+=ed;if(tk>=1){tk-=1;live().forEach(f=>{if(dist(f,{x,y})<54&&f.pud!==actId&&f.st!=='glitch'){f.pud=actId;hit(f,1,{soft:1,k:0})}})}return age<2},under(g){const s=Math.min(1,this.t*7)*(age>1.7?(2-age)/.3:1);g.fillStyle=INK;g.beginPath();g.ellipse(x,y,50*s,34*s,0,0,TAU);g.fill();g.fillStyle=c[0];g.beginPath();g.ellipse(x,y,44*s,29*s,0,0,TAU);g.fill();g.fillStyle=c[1];g.beginPath();g.ellipse(x-6,y-2,24*s,14*s,0,0,TAU);g.fill()}})}
 function throwHead(h,e){sfx.whoosh();const to={x:e.x,y:e.y};lob(hero.x,hero.y,130,to,.38,(g,t)=>{g.rotate(t*13);tv(g,h,.9,{acc:'ant'})},(x,y)=>{shards(x,y,30,h,1.2);const v=area(to,140+mods.bomb);puff(x,y,20,(140+mods.bomb)*.95,'#ff8a1f');kick(12);sfx.boom();v.forEach(f=>hit(f,calc(3+mods.bombd,h,f),{els:h.els,from:to,k:300,pierce:1}));word(x,y-120,'Kaboom!','#ffe21f',42)})}
 function wear(h,from){const old=hero.head,remix=old.c!=='blit'&&old.n>0&&from!=='loot';
-  hero.head=remix?fuse(old,h):{...h,n:from==='loot'?h.n:chargesFor(h.c)};hero.pop=.35;remix?sfx.remix():sfx.rip();if(remix){run.remixed++;HUB.award('first-remix')}const c=hero.head.c,s=remix&&W_[c].sec;
-  if(s){HUB.secret(c);run.secrets=(run.secrets||0)+1;run.score+=300;if(!cfg.found[c]){cfg.found[c]=1;save();banner(W_[c].n+'!','Secret remix. '+W_[c].d);return}}
+  hero.head=remix?fuse(old,h):{...h,n:from==='loot'?h.n:chargesFor(h.c)};hero.pop=.35;remix?sfx.remix():sfx.rip();if(remix){run.remixed++;if(!run.trial)HUB.award('first-remix')}const c=hero.head.c,s=remix&&W_[c].sec;
+  if(s&&!run.trial){HUB.secret(c);run.secrets=(run.secrets||0)+1;run.score+=300;if(!cfg.found[c]){cfg.found[c]=1;save();banner(W_[c].n+'!','Secret remix. '+W_[c].d);return}}
   word(hero.x,hero.y-215,remix?nameOf(hero.head)+'!':'Rip!','#ffe21f',s?50:remix?38:46)}
 function ripHead(e){const p=beside(e),old=hero.head,q=oldHead(e);dashTo(p.x,p.y,.22,()=>{
   if(e.boss){e.dead=1;run.score+=1500;shards(e.x,e.y,150*e.s,e.head,3);for(let i=0;i<6;i++)puff(e.x+rnd(120,-120),e.y,rnd(300),90,pick(['#ffe21f','#ff8a1f','#fff']));kick(18);sfx.rip();sfx.boom();word(e.x,e.y-190*e.s,'Ripped!','#ffe21f',64);run.ripped++;return}
   hero.punch=.3;takeHead(e);if(q)throwHead(old,q);hud()})}
-function takeHead(e){HUB.award('first-rip');run.ripped++;e.dead=1;chain++;run.score+=150*Math.min(chain,9);charge(12);puff(e.x,e.y,60*e.s,70,'#ffe21f');kick(9);
+function takeHead(e){if(!run.trial)HUB.award('first-rip');run.ripped++;e.dead=1;chain++;run.score+=150*Math.min(chain,9);charge(12);puff(e.x,e.y,60*e.s,70,'#ffe21f');kick(9);
   bits.push(...[...Array(10)].map(()=>({x:e.x,y:e.y,z:80*e.s,vx:rnd(260,-260),vy:rnd(120,-120),vz:rnd(420,160),c:pick([e.look.coat,e.look.pants,'#8b98a5']),s:rnd(15,8),l:1.1})));
   wear(e.head,e.loot?'loot':'');if(mods.juice)heal(.5);if(mods.shock)others(e).forEach(f=>{if(dist(f,e)<170)hit(f,2,{from:e,soft:1,push:420})});hud()}
 const threats=()=>live().some(e=>!e.turned&&(e.st==='wind'||e.st==='aim'))||fx.some(f=>f.shot);
@@ -440,7 +441,7 @@ function overload(){run.over=0;kick(18);sfx.boom();sfx.remix();word(hero.x,hero.
   fx.push({t:0,block:1,step(dt){this.t+=dt;const r=this.t*1300;L.forEach(f=>{if(!seen.has(f)&&dist(f,hero)<r){seen.add(f);calm(f);hit(f,2,{soft:1,pierce:1,k:300})}});return r<1300||seen.size<L.length&&r<2400},under(g){const r=this.t*1300;for(const[q,c]of[[1,'#ffe21f'],[.82,'#ffffff'],[.62,'#ff4433']]){g.lineWidth=30;g.strokeStyle=INK;g.beginPath();g.ellipse(hero.x,hero.y,r*q,r*q*.8,0,0,TAU);g.stroke();g.lineWidth=18;g.strokeStyle=c;g.stroke()}}})}
 function act(e){
   if(e==='menu')return pauseMenu();
-  const a=actionFor(e);const tk=a+(hero.head.tr||'');taught[a]=taught[tk]=1;actId++;mode='act';actT=0;budget=1;if(!cfg.time)hero.evade=0;run.turns++;if(a!=='dodge')hero.cd=(hero.cd||0)-1;
+  const a=actionFor(e);const tk=a+(hero.head.tr||'');if(!run.trial)taught[a]=taught[tk]=1;actId++;mode='act';actT=0;budget=1;if(!combatTime())hero.evade=0;run.turns++;if(a!=='dodge')hero.cd=(hero.cd||0)-1;
   if(e.x!==undefined)hero.face=e.x<hero.x?-1:1;
   const h=hero.head;
   if(a==='dodge')dodge();else if(a==='over')overload();
@@ -455,14 +456,15 @@ function ouch(n,from){
   const d=n*cfg.hurt;hero.hp=Math.max(0,hero.hp-d);chain=0;kick(12);sfx.ouch();puff(hero.x,hero.y,90,44,'#ff4433');word(hero.x,hero.y-200,d?'Ouch!':'Clang!','#ff4433',40);if(from){const a=ang(from,hero);hero.vx+=Math.cos(a)*200;hero.vy+=Math.sin(a)*200}hud()}
 
 /* ---------- the robots' turn ---------- */
+const combatTime=()=>run&&run.trial?0:cfg.time;
 let PACE=1;
-const setPace=()=>{const wait=cfg.sw===1?cfg.scan*3+1.6:4.6;PACE=cfg.time?(cfg.time===1?1/wait:1/(1+wait*.25)):1.6}; /* turns per second. With time running, one enemy move lasts about as long as it takes the arrow to get where you want it */
+const setPace=()=>{const wait=cfg.sw===1?cfg.scan*3+1.6:4.6;PACE=combatTime()?(combatTime()===1?1/wait:1/(1+wait*.25)):1.6}; /* turns per second. With time running, one enemy move lasts about as long as it takes the arrow to get where you want it */
 const missed=e=>{e.open=2+budget;charge(10);word(e.x,e.y-190*e.s,'Missed!','#ffe21f',34);if(mods.counter)hit(e,2,{soft:1,k:0})};
 const busy=()=>hero.dash||fx.some(f=>f.block);
 function step(dt){
   run.playT+=dt;setPace();
-  let ed=0;if(cfg.time)ed=dt*PACE;else if(mode==='act'&&actT>.22&&!busy()){ed=Math.min(dt*PACE,budget);budget-=ed;if(budget<1e-4){ed+=budget;budget=0}}
-  if(cfg.time&&hero.evade&&(hero.evT-=ed)<=0)hero.evade=0;
+  let ed=0;if(combatTime())ed=dt*PACE;else if(mode==='act'&&actT>.22&&!busy()){ed=Math.min(dt*PACE,budget);budget-=ed;if(budget<1e-4){ed+=budget;budget=0}}
+  if(combatTime()&&hero.evade&&(hero.evT-=ed)<=0)hero.evade=0;
   spawnT-=opening>0||live().filter(e=>!e.boss).length<2?dt*3:ed;
   if(queue.length&&spawnT<=0&&(opening>0||alive().filter(e=>!e.boss).length<maxLive)){spawn(queue.shift());opening--;spawnT=opening>0?.5:1}
   const bs=foes.find(e=>e.boss&&!e.dead&&(e.st!=='glitch'||twinUp(e)));
