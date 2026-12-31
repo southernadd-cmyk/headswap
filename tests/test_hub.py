@@ -239,6 +239,70 @@ class Hub(unittest.TestCase):
             self.assertIsNone(self.cfg(other,'stampedeBest'))
             pg.context.close()
 
+    def test_more_remix_trials(self):
+        for auto, size in [(True,(390,780)),(False,(1200,720)),(False,(844,390))]:
+            pg,g=self.open(dict(autoScan=auto,waitForSpeech=False),size=size)
+            g.evaluate(FIGHT)
+            g.press('body','Escape')
+            choose=lambda name:g.evaluate("n=>HS.s.menu.items.find(i=>i.n===n).f()",name)
+            choose('Quit to title')
+            before=g.evaluate("localStorage.getItem(HS.HUB.key('headswap-run'))")
+            g.evaluate("HS.cfg.time=1;HS.cfg.tsunamiBest=3;HS.cfg.stampedeBest=3")
+            def settle():
+                g.evaluate("for(let i=0;i<900&&!HS.s.menu&&HS.s.mode!=='pick';i++)HS.tick(1/60);HS.render()")
+            def select(target,menu=False):
+                if not menu:settle()
+                g.evaluate("""({target,menu})=>{
+                    for(let i=0;i<1800;i++){
+                        const e=HS.scan.list[HS.scan.i];
+                        if(menu?e?.n===target:e?.head?.c===target){HS.noDebounce();HS.press(2);return}
+                        if(HS.cfg.sw===1)HS.tick(1/60);
+                        else {HS.noDebounce();HS.press(1,true)}
+                    }
+                    throw Error('Missing selection '+target)
+                }""",dict(target=target,menu=menu))
+            def start(name):
+                select('Remix book',True);select('Remix trials',True)
+                self.assertEqual(self.items(g),['Sonic tsunami','Stampede','Crystal blade','System crash','Cat food','Back'])
+                select(name,True);select('Start trial',True);settle()
+                g.evaluate(TICK,8)
+                self.assertEqual(g.evaluate('HS.s.run.turns'),0)
+            start('Crystal blade')
+            select('cats');settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Try another route')
+            self.assertIsNone(self.cfg(g,'crystalBest'))
+            select('Retry',True);settle()
+            select('wave');settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Trial complete')
+            self.assertEqual(g.evaluate("HS.s.foes.filter(e=>e.trialMark&&e.trialHits===2).length"),2)
+            self.assertEqual(g.evaluate("HS.s.foes.find(e=>!e.trialMark).hp"),8)
+            self.assertEqual(self.cfg(g,'crystalBest'),1)
+            select('Back to title',True)
+            start('System crash')
+            select('wave');settle()
+            self.assertEqual(g.evaluate('HS.s.foes.filter(e=>e.open>0&&e.hp===2).length'),2)
+            select('sword');settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Trial complete')
+            self.assertEqual(self.cfg(g,'crashBest'),2)
+            select('Back to title',True)
+            start('Cat food')
+            select('wave');settle()
+            self.assertEqual(g.evaluate("HS.s.foes.filter(e=>e.trialMark&&e.st==='glitch').length"),2)
+            select('wave');settle()
+            select('sword');settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Trial complete')
+            self.assertEqual(g.evaluate('HS.s.run.trialCount'),2)
+            self.assertEqual(self.cfg(g,'catfoodBest'),3)
+            select('Back to title',True)
+            self.assertEqual(g.evaluate("localStorage.getItem(HS.HUB.key('headswap-run'))"),before)
+            self.assertEqual(self.cfg(g,'found'),{})
+            self.assertEqual(self.cfg(g,'time'),1)
+            _,again=self.open(ctx=pg.context)
+            self.assertEqual([self.cfg(again,k) for k in ('tsunamiBest','stampedeBest','crystalBest','crashBest','catfoodBest')],[3,3,1,2,3])
+            _,other=self.open(ctx=pg.context,query='?hubProfile='+ID[::-1])
+            self.assertEqual([self.cfg(other,k) for k in ('crystalBest','crashBest','catfoodBest')],[None,None,None])
+            pg.context.close()
+
     def test_each_player_has_their_own_save(self):
         pg, g = self.open(); g.evaluate(FIGHT + "HS.cfg.best={1:77};HS.press")
         g.evaluate("HS.s.run.score=5;HS.enter({type:'repair'})")
@@ -437,6 +501,14 @@ class Hub(unittest.TestCase):
                 shot = lambda n: SHOTS and (g.evaluate('HS.render()'), pg.screenshot(path=f'{SHOTS}/{n}-{name}.png'))
                 over = lambda: g.evaluate("(()=>{const b=document.querySelector('#box'),r=b.getBoundingClientRect(),m=document.querySelector('#menu').getBoundingClientRect(),s=document.querySelector('#say').getBoundingClientRect(),p=document.querySelector('#panel').getBoundingClientRect();return HS.s.menu.h+' '+[Math.max(b.scrollHeight-b.clientHeight,Math.round(r.bottom-m.bottom),0),Math.max(0,Math.round(s.bottom-p.bottom))].join()})()")
                 seen = [over()]; shot('title')
+                g.evaluate("HS.manual=true;HS.s.menu.items.find(i=>i.n==='Remix book').f()")
+                choose=lambda name:g.evaluate("n=>HS.s.menu.items.find(i=>i.n===n).f()",name)
+                choose('Remix trials');seen.append(over());shot('trials')
+                for trial in ('Sonic tsunami','Stampede','Crystal blade','System crash','Cat food'):
+                    choose(trial);seen.append(over())
+                    choose('Hint');seen.append(over())
+                    choose('Back');choose('Back')
+                choose('Back');choose('Back')
                 g.evaluate("HS.manual=true;HS.s.menu.items.find(i=>i.n==='Options').f()"); seen.append(over()); shot('options')
                 for i in range(5): g.evaluate("i=>HS.help(i,()=>{})", i); seen.append(over())
                 g.evaluate(FIGHT); shot('fight'); g.press('body', 'Escape'); seen.append(over()); shot('pause')

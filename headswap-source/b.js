@@ -196,6 +196,8 @@ function sayTarget(){
   if(run.trial&&typeof e!=='string'){
     const left=trialDef().limit-run.turns, moves=left+(left===1?' move left.':' moves left.');
     if(a==='rip')return say('Rip '+nameOf(e.head),moves+' '+(h.c!=='blit'&&h.n?'Makes '+nameOf(fuse(h,e.head))+'.':'No charge for a remix.'));
+    if(run.trial==='crystal'&&h.c==='laser+sword'&&h.n>0)return say('Crystal blade on '+nameOf(e.head),moves+' Cuts '+plan(h,e).map(p=>nameOf(p.f.head)).join(' and ')+' on both passes.');
+    if(run.trial==='crash'&&h.c==='boom+cloud'&&h.n>0)return say('System crash on '+nameOf(e.head),moves+' '+(e.open>0?'Targets are exposed; damage doubles.':'Freezes the robots and exposes them.'));
     return say(nameOf(h)+' on '+e.k.n,moves+' '+nameOf(e.head)+' head. '+(e.shield?(tricksOf(h).includes('laser')&&h.n>0?'Hits through the raised shield.':'Shield blocks one hit.'):foretell(e).get(e)?.res==='Glitch'?'Ready to rip after this hit.':h.n+' charges left.'))
   }
   if(a==='menu')return say('Open the menu','Pause, options, or see your upgrades.');
@@ -321,23 +323,41 @@ function cards(l,done){if(!l.length)return done();const k=l[0],p=HELP[k]||{h:KIN
 
 /* Remix trials start directly in combat, bypassing campaign checkpoints and rewards. */
 const TRIALS={
-  tsunami:{name:'Sonic tsunami',limit:4,best:'tsunamiBest',remix:'boom+wave',head:'wave',
+  tsunami:{name:'Sonic tsunami',short:'Hit Shield in four moves.',limit:4,best:'tsunamiBest',remix:'boom+wave',head:'wave',
     goal:'Hit Shield with Sonic tsunami in four moves. Start with Wave. Keep a charge to remix.',
     prompt:'Hit Shield in four moves',hintTitle:'Sound and water',
     hint:'Hit the Grunt with Wave. Rip its Boombox while Wave still has charge. Then aim the remix at Shield.',
     success:n=>'Sonic tsunami hit Shield in '+n+' moves.',
     setup:[['shield','cats',-.29,0,3],['walk','boom',.36,0,1]]},
-  stampede:{name:'Stampede',limit:3,best:'stampedeBest',remix:'boom+lava',head:'lava',charges:2,
+  stampede:{name:'Stampede',short:'Pierce two shields in three moves.',limit:3,best:'stampedeBest',remix:'boom+lava',head:'lava',charges:2,
     goal:'Pierce both raised shields with one Stampede in three moves. Start with Eruption and two charges.',
     prompt:'Pierce both raised shields',hintTitle:'Save the shields',hint:'Target the Grunt with Eruption first. Rip its Boombox with your last charge intact. Stampede hits both Shields and pierces them; do not hit either shield first.',
     success:n=>'Stampede pierced both raised shields in '+n+' moves.',
-    setup:[['shield','cats',-.31,-.20,4],['shield','sword',-.31,.20,4],['walk','boom',.36,0,2]]}
+    setup:[['shield','cats',-.31,-.20,4],['shield','sword',-.31,.20,4],['walk','boom',.36,0,2]]},
+  crystal:{name:'Crystal blade',short:'Cut two robots twice in one move.',limit:1,best:'crystalBest',remix:'laser+sword',pair:['laser','sword'],charges:1,
+    goal:'One move. Hit Boombox and Wave on both passes of Crystal blade; leave Gato untouched.',
+    prompt:'Cut Boombox and Wave twice',hintTitle:'Line them up',
+    hint:'Use the arrow’s hit forecast. Aim along the two robots, away from Gato. The blade comes back along that line.',
+    success:()=> 'Both targets cut twice. Gato untouched.',
+    setup:[['walk','boom',.20,0,8,true],['walk','wave',.36,0,8,true],['walk','cats',-.32,0,8,false]]},
+  crash:{name:'System crash',short:'Freeze and finish two robots in two moves.',limit:2,best:'crashBest',remix:'boom+cloud',pair:['boom','cloud'],charges:2,
+    goal:'Two moves. Freeze both robots with System crash, then finish them with the doubled damage.',
+    prompt:'Freeze, then finish both',hintTitle:'Follow through',
+    hint:'The first pulse leaves both robots exposed. Use your second charge immediately while the damage is doubled.',
+    success:()=> 'Both robots finished with doubled damage.',
+    setup:[['walk','wave',-.30,0,3,true],['walk','sword',.30,0,3,true]]},
+  catfood:{name:'Cat food',short:'Collect two heads in three moves.',limit:3,best:'catfoodBest',remix:'cats+hot',pair:['cats','hot'],charges:2,
+    goal:'Three moves. Glitch the Wave and Swordy robots with Cat food, then rip both heads. Do not rip Boombox.',
+    prompt:'Glitch Wave and Swordy, then rip both',hintTitle:'Keep the heads',
+    hint:'Cat food hits a crowd without popping heads. Fire once, then target each glitching robot to rip its head before it reboots.',
+    success:()=> 'Both heads collected without popping them.',
+    setup:[['walk','wave',-.30,-.12,2,true],['walk','sword',.30,-.12,2,true],['walk','boom',0,.25,8,false]]}
 };
 const trialDef=()=>TRIALS[run.trial];
 function trialSelect(back=()=>book(titleMenu)){
   openMenu({h:'Remix trials',s:'Practise different remixes. No timer, unlimited retries, separate records.',
     items:[...Object.entries(TRIALS).map(([id,t])=>({n:t.name,em:cfg[t.best]?'Best: '+cfg[t.best]:'Unsolved',
-      d:id==='tsunami'?'Hit Shield in four moves.':'Pierce two shields in three moves.',f:()=>trialBrief(id,back)})),{n:'Back',f:back}]})
+      d:t.short,f:()=>trialBrief(id,back)})),{n:'Back',f:back}]})
 }
 function trialBrief(id,back=()=>book(titleMenu)){
   const t=TRIALS[id],best=cfg[t.best];
@@ -357,11 +377,12 @@ function startTrial(id){
   // Targets are separated so the initial weapon need not hit a shield.
   opening=0;
   const head=c=>({...headOf(c,'water'),p:'Mana'});
-  hero.head={...head(t.head),n:t.charges??chargesFor(t.head)};
-  for(const [type,c,side,dy,hp] of t.setup){
+  const initial=t.pair?fuse(head(t.pair[0]),head(t.pair[1])):head(t.head);
+  hero.head={...initial,n:t.charges??chargesFor(initial.c)};
+  for(const [type,c,side,dy,hp,mark] of t.setup){
     const e=mkFoe(type);
     Object.assign(e,{head:head(c),hp,mhp:hp,x:hero.x+side*W,y:hero.y+dy*Hh,z:0,st:'walk',v:type==='walk'?94:79,
-      trialShield:id==='stampede'&&type==='shield'});
+      trialShield:id==='stampede'&&type==='shield',trialMark:!!mark,trialHits:0});
     e.look.acc=W_[c].acc;
     inB(e);foes.push(e)
   }
@@ -378,8 +399,9 @@ function trialLostShield(){
 }
 function trialFinished(){
   const t=trialDef();
-  return run.connected||hero.hp<=0||run.turns>=t.limit||trialLostShield()||
-    !alive().some(e=>e.t==='shield')||!alive().some(e=>e.t==='walk')&&hero.head.c!==t.remix;
+  if(run.connected||hero.hp<=0||run.turns>=t.limit||trialLostShield()||run.trialMiss)return true;
+  if(['tsunami','stampede'].includes(run.trial))return !alive().some(e=>e.t==='shield')||!alive().some(e=>e.t==='walk')&&hero.head.c!==t.remix;
+  return !alive().length;
 }
 function trialResult(){
   const id=run.trial,t=trialDef(),n=run.turns;
@@ -387,7 +409,10 @@ function trialResult(){
     sfx.win();
     if(!cfg[t.best]||n<cfg[t.best]){cfg[t.best]=n;save()}
   }
-  const reason=trialLostShield()?'A shield was spent too early. Leave both raised for Stampede.':
+  const reason=id==='crystal'?'Aim along Boombox and Wave, not Gato. Check the hit forecast.':
+    id==='crash'?'Both targets must be exposed when the second pulse hits.':
+    id==='catfood'?'Glitch both required heads first, then rip Wave and Swordy.':
+    trialLostShield()?'A shield was spent too early. Leave both raised for Stampede.':
     hero.head.c===t.remix?'You made the remix. Leave one move to fire it.':
     !hero.head.n?'Keep a charge left when you rip.':id==='stampede'?'Try the Boombox Grunt before tackling either Shield.':'Try the robot carrying sound before tackling Shield.';
   openMenu({h:run.connected?'Trial complete':'Try another route',
