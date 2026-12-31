@@ -14,9 +14,14 @@ Open the Remix book from the title or pause menu. Choose **Track a remix** to pi
 
 Choose **Tracking** to change or stop tracking. Each profile keeps its own pin until you discover that remix in the campaign or clear it.
 
-## Remix trial
+## Remix trials
 
-Choose **Remix book → Remix trial** from the title screen. In Sonic tsunami, you have four moves to combine Wave with another head and hit Shield with the remix. Time stops while you choose, even if you normally play with moving enemies. Try the optional hint or restart as often as you like. Your fewest moves are saved per profile. A trial starts fresh each time and leaves your campaign, discoveries and achievements alone.
+Choose **Remix book → Remix trials** from the title screen.
+
+- **Sonic tsunami:** four moves to combine Wave with another head and hit Shield with the remix.
+- **Stampede:** three moves to combine Eruption and Boombox, then pierce two still-raised shields together. Spending either shield too early ends the attempt; keep a charge for the remix.
+
+Time stops while you choose, even if you normally play with moving enemies. Try the optional hint or restart as often as you like. Each trial has its own fewest-moves record per profile. A trial starts fresh each time and leaves your campaign, discoveries and achievements alone.
 
 ## Switch controls and accessibility
 
