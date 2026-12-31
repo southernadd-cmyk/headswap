@@ -6,6 +6,8 @@
 
 Fight through robot encounters, combining attacks and upgrades to build a stronger fighter. Choose a robot to strike, a knocked-out head to claim, or a dodge when available. Each stolen head gives you a different attack. Rip a new head while yours has charge remaining and the two fuse: the incoming head determines the attack and the old one contributes its trick. Discover 26 secret remixes and track them in the Remix book.
 
+The arcade-cabinet combat screen keeps the arena central: check your health, equipped head and remaining charges, Overload meter, and the selected attack’s forecast before choosing. Enemy health and attack countdowns are shown beside the robots; spoken target information includes likely damage, blocks, glitches or pops. A glitching robot can be ripped before it reboots; overkill can destroy its head.
+
 Between encounters, choose routes, visit repair shops or remix benches, and pick upgrades. Face bosses including Cool Cat, Eye and Ear and Dead Air. Different difficulty levels and routes provide reasons to replay. How to play and the Remix book explain the attacks and combinations from within the game.
 
 ## Track a remix
@@ -16,7 +18,7 @@ Choose **Tracking** to change or stop tracking. Each profile keeps its own pin u
 
 ## Remix trials
 
-Choose **Remix book → Remix trials** from the title screen.
+Choose **Remix book → Remix trials** from the title screen to practise five short, move-limited challenges.
 
 - **Sonic tsunami:** four moves to combine Wave with another head and hit Shield with the remix.
 - **Stampede:** three moves to combine Eruption and Boombox, then pierce two still-raised shields together. Spending either shield too early ends the attempt; keep a charge for the remix.
