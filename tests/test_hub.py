@@ -21,7 +21,7 @@ TICK = "(s)=>{for(let t=0;t<s;t+=1/60)HS.tick(1/60)}"
 
 class Hub(unittest.TestCase):
     @classmethod
-    def setUpClass(cls): cls.pw = sync_playwright().start(); cls.b = cls.pw.chromium.launch()
+    def setUpClass(cls): cls.pw = sync_playwright().start(); cls.b = cls.pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'))
     @classmethod
     def tearDownClass(cls): cls.b.close(); cls.pw.stop()
     def setUp(self): self.errors = []
@@ -263,7 +263,10 @@ class Hub(unittest.TestCase):
                 }""",dict(target=target,menu=menu))
             def start(name):
                 select('Remix book',True);select('Remix trials',True)
-                self.assertEqual(self.items(g),['Sonic tsunami','Stampede','Crystal blade','System crash','Cat food','Back'])
+                self.assertEqual(self.items(g),['Sonic tsunami','Stampede','Crystal blade','System crash','More trials','Back'])
+                if name in ('Cat food','Grow light','Everything bagel'):
+                    select('More trials',True)
+                    self.assertEqual(self.items(g),['Cat food','Grow light','Everything bagel','Previous trials','Back'])
                 select(name,True);select('Start trial',True);settle()
                 g.evaluate(TICK,8)
                 self.assertEqual(g.evaluate('HS.s.run.turns'),0)
@@ -294,13 +297,40 @@ class Hub(unittest.TestCase):
             self.assertEqual(g.evaluate('HS.s.run.trialCount'),2)
             self.assertEqual(self.cfg(g,'catfoodBest'),3)
             select('Back to title',True)
+            pg.evaluate('got.length=0')
+            start('Grow light')
+            self.assertEqual(g.evaluate('HS.s.run.max-HS.s.hero.hp'),1)
+            select('cats');settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Try another route')
+            self.assertIsNone(self.cfg(g,'growBest'))
+            select('Retry',True);settle()
+            select('wave');settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Trial complete')
+            self.assertEqual(g.evaluate('HS.s.hero.hp'),g.evaluate('HS.s.run.max'))
+            self.assertEqual(g.evaluate("HS.s.foes.find(e=>!e.trialMark).hp"),8)
+            self.assertEqual(self.cfg(g,'growBest'),1)
+            select('Back to title',True)
+            start('Everything bagel')
+            select('cats');settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Try another route')
+            self.assertIsNone(self.cfg(g,'bagelBest'))
+            select('Retry',True);settle()
+            select('wave');settle()
+            self.assertEqual(g.evaluate('HS.s.foes.filter(e=>e.trialMark&&e.stun>1).length'),5)
+            select('cats');settle()
+            self.assertTrue(g.evaluate("HS.s.foes.find(e=>!e.trialMark).st==='glitch'"))
+            select('cats');settle()
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Trial complete')
+            self.assertEqual(self.cfg(g,'bagelBest'),3)
+            select('Back to title',True)
+            self.assertEqual(pg.evaluate("got.filter(m=>(m.type||'').startsWith('hub-achievement'))"),[])
             self.assertEqual(g.evaluate("localStorage.getItem(HS.HUB.key('headswap-run'))"),before)
             self.assertEqual(self.cfg(g,'found'),{})
             self.assertEqual(self.cfg(g,'time'),1)
             _,again=self.open(ctx=pg.context)
-            self.assertEqual([self.cfg(again,k) for k in ('tsunamiBest','stampedeBest','crystalBest','crashBest','catfoodBest')],[3,3,1,2,3])
+            self.assertEqual([self.cfg(again,k) for k in ('tsunamiBest','stampedeBest','crystalBest','crashBest','catfoodBest','growBest','bagelBest')],[3,3,1,2,3,1,3])
             _,other=self.open(ctx=pg.context,query='?hubProfile='+ID[::-1])
-            self.assertEqual([self.cfg(other,k) for k in ('crystalBest','crashBest','catfoodBest')],[None,None,None])
+            self.assertEqual([self.cfg(other,k) for k in ('crystalBest','crashBest','catfoodBest','growBest','bagelBest')],[None,None,None,None,None])
             pg.context.close()
 
     def test_each_player_has_their_own_save(self):
@@ -504,10 +534,16 @@ class Hub(unittest.TestCase):
                 g.evaluate("HS.manual=true;HS.s.menu.items.find(i=>i.n==='Remix book').f()")
                 choose=lambda name:g.evaluate("n=>HS.s.menu.items.find(i=>i.n===n).f()",name)
                 choose('Remix trials');seen.append(over());shot('trials')
-                for trial in ('Sonic tsunami','Stampede','Crystal blade','System crash','Cat food'):
+                for trial in ('Sonic tsunami','Stampede','Crystal blade','System crash'):
                     choose(trial);seen.append(over())
                     choose('Hint');seen.append(over())
                     choose('Back');choose('Back')
+                choose('More trials');seen.append(over());shot('more-trials')
+                for trial in ('Cat food','Grow light','Everything bagel'):
+                    choose(trial);seen.append(over())
+                    choose('Hint');seen.append(over())
+                    choose('Back');choose('Back')
+                choose('Previous trials');seen.append(over())
                 choose('Back');choose('Back')
                 g.evaluate("HS.manual=true;HS.s.menu.items.find(i=>i.n==='Options').f()"); seen.append(over()); shot('options')
                 for i in range(5): g.evaluate("i=>HS.help(i,()=>{})", i); seen.append(over())

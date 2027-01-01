@@ -197,6 +197,14 @@ function sayTarget(){
     const left=trialDef().limit-run.turns, moves=left+(left===1?' move left.':' moves left.');
     if(a==='rip')return say('Rip '+nameOf(e.head),moves+' '+(h.c!=='blit'&&h.n?'Makes '+nameOf(fuse(h,e.head))+'.':'No charge for a remix.'));
     if(run.trial==='crystal'&&h.c==='laser+sword'&&h.n>0)return say('Crystal blade on '+nameOf(e.head),moves+' Cuts '+plan(h,e).map(p=>nameOf(p.f.head)).join(' and ')+' on both passes.');
+    if(run.trial==='grow'&&h.c==='laser+tree'&&h.n>0){
+      const P=plan(h,e),gain=Math.min(run.max-hero.hp,1.5,W_[h.c].per*P.length);
+      return say('Grow light on '+nameOf(e.head),moves+' Heals '+hearts(gain)+'. Hits '+P.map(p=>nameOf(p.f.head)).join(' and ')+'.')
+    }
+    if(run.trial==='bagel'&&h.c==='pizza+squid'&&h.n>0){
+      const P=plan(h,e),guards=P.filter(p=>p.f.trialMark).length,loose=P.find(p=>!p.f.trialMark);
+      return say('Everything bagel on '+nameOf(e.head),moves+' Hits '+guards+' of 5 guards'+(loose?'; Gato '+(foretell(e).get(loose.f)?.res==='Glitch'?'glitches':'is hit'):'; leaves Gato alone')+'.')
+    }
     if(run.trial==='crash'&&h.c==='boom+cloud'&&h.n>0)return say('System crash on '+nameOf(e.head),moves+' '+(e.open>0?'Targets are exposed; damage doubles.':'Freezes the robots and exposes them.'));
     return say(nameOf(h)+' on '+e.k.n,moves+' '+nameOf(e.head)+' head. '+(e.shield?(tricksOf(h).includes('laser')&&h.n>0?'Hits through the raised shield.':'Shield blocks one hit.'):foretell(e).get(e)?.res==='Glitch'?'Ready to rip after this hit.':h.n+' charges left.'))
   }
@@ -351,22 +359,37 @@ const TRIALS={
     prompt:'Glitch Wave and Swordy, then rip both',hintTitle:'Keep the heads',
     hint:'Cat food hits a crowd without popping heads. Fire once, then target each glitching robot to rip its head before it reboots.',
     success:()=> 'Both heads collected without popping them.',
-    setup:[['walk','wave',-.30,-.12,2,true],['walk','sword',.30,-.12,2,true],['walk','boom',0,.25,8,false]]}
+    setup:[['walk','wave',-.30,-.12,2,true],['walk','sword',.30,-.12,2,true],['walk','boom',0,.25,8,false]]},
+  grow:{name:'Grow light',short:'Heal one heart in a single shot.',limit:1,best:'growBest',remix:'laser+tree',pair:['laser','tree'],charges:1,
+    goal:'You are one heart short. In one move hit Boombox and Wave with Grow light and heal that heart. Leave Gato untouched.',
+    prompt:'Heal one heart; leave Gato alone',hintTitle:'Healing in a line',
+    hint:'Each robot in the beam restores half a heart. Boombox and Wave are lined up. Check the healing forecast before firing.',
+    success:()=> 'One heart restored. Gato untouched.',
+    setup:[['walk','boom',-.20,0,8,true],['walk','wave',-.36,0,8,true],['walk','cats',.33,0,8,false]]},
+  bagel:{name:'Everything bagel',short:'Trap five guards and rip Gato in three moves.',limit:3,best:'bagelBest',remix:'pizza+squid',pair:['pizza','squid'],charges:3,
+    goal:'Three moves. First trap the five guards without hitting Gato. Then glitch Gato and rip its head while all five guards are still trapped.',
+    prompt:'Trap five guards, then rip Gato',hintTitle:'A window of three moves',
+    hint:'Aim at a guard in the crowd to trap all five. Then aim at Gato, away from the crowd, to glitch it. Rip Gato on your third move before the guards recover.',
+    success:()=> 'Gato collected while all five guards were trapped.',
+    setup:[['walk','boom',.34,-.20,8,true],['walk','wave',.34,0,8,true],['walk','sword',.34,.20,8,true],['walk','hot',.16,-.20,8,true],['walk','cloud',.16,.20,8,true],['walk','cats',-.35,0,2,false]]}
 };
 const trialDef=()=>TRIALS[run.trial];
-function trialSelect(back=()=>book(titleMenu)){
-  openMenu({h:'Remix trials',s:'Practise different remixes. No timer, unlimited retries, separate records.',
-    items:[...Object.entries(TRIALS).map(([id,t])=>({n:t.name,em:cfg[t.best]?'Best: '+cfg[t.best]:'Unsolved',
-      d:t.short,f:()=>trialBrief(id,back)})),{n:'Back',f:back}]})
+function trialSelect(back=()=>book(titleMenu),page=0){
+  const items=Object.entries(TRIALS),shown=items.slice(page*4,page*4+4);
+  openMenu({h:'Remix trials',s:'Page '+(page+1)+' of 2. No timer, unlimited retries, separate records.',
+    items:[...shown.map(([id,t])=>({n:t.name,em:cfg[t.best]?'Best: '+cfg[t.best]:'Unsolved',
+      d:t.short,f:()=>trialBrief(id,back,page)})),
+      {n:page?'Previous trials':'More trials',f:()=>trialSelect(back,1-page)},
+      {n:'Back',f:back}]})
 }
-function trialBrief(id,back=()=>book(titleMenu)){
+function trialBrief(id,back=()=>book(titleMenu),page=Object.keys(TRIALS).indexOf(id)>=4?1:0){
   const t=TRIALS[id],best=cfg[t.best];
   openMenu({h:t.name,s:t.goal+(best?' Best: '+best+' moves.':' No timer.'),
-    items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Hint',f:()=>trialHint(id,back)},{n:'Back',f:()=>trialSelect(back)}]})
+    items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Hint',f:()=>trialHint(id,back,page)},{n:'Back',f:()=>trialSelect(back,page)}]})
 }
-function trialHint(id,back=()=>book(titleMenu)){
+function trialHint(id,back=()=>book(titleMenu),page=Object.keys(TRIALS).indexOf(id)>=4?1:0){
   const t=TRIALS[id];
-  openMenu({h:t.hintTitle,s:t.hint,items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Back',f:()=>trialBrief(id,back)}]})
+  openMenu({h:t.hintTitle,s:t.hint,items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Back',f:()=>trialBrief(id,back,page)}]})
 }
 function startTrial(id){
   const t=TRIALS[id];
@@ -379,6 +402,7 @@ function startTrial(id){
   const head=c=>({...headOf(c,'water'),p:'Mana'});
   const initial=t.pair?fuse(head(t.pair[0]),head(t.pair[1])):head(t.head);
   hero.head={...initial,n:t.charges??chargesFor(initial.c)};
+  if(id==='grow')hero.hp=run.max-1;
   for(const [type,c,side,dy,hp,mark] of t.setup){
     const e=mkFoe(type);
     Object.assign(e,{head:head(c),hp,mhp:hp,x:hero.x+side*W,y:hero.y+dy*Hh,z:0,st:'walk',v:type==='walk'?94:79,
@@ -412,6 +436,8 @@ function trialResult(){
   const reason=id==='crystal'?'Aim along Boombox and Wave, not Gato. Check the hit forecast.':
     id==='crash'?'Both targets must be exposed when the second pulse hits.':
     id==='catfood'?'Glitch both required heads first, then rip Wave and Swordy.':
+    id==='grow'?'Use a line that restores a whole heart, without hitting Gato.':
+    id==='bagel'?'Trap all five guards first, glitch Gato second, and rip it while the guards are still trapped.':
     trialLostShield()?'A shield was spent too early. Leave both raised for Stampede.':
     hero.head.c===t.remix?'You made the remix. Leave one move to fire it.':
     !hero.head.n?'Keep a charge left when you rip.':id==='stampede'?'Try the Boombox Grunt before tackling either Shield.':'Try the robot carrying sound before tackling Shield.';
