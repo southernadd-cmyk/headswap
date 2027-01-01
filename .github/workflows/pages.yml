@@ -19,10 +19,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: pip install playwright==1.57.0 && python -m playwright install --with-deps chromium
+      # Assemble and verify the exact artifact before publishing.
+      - run: python tools/build_site.py site
       - run: python -m unittest discover -s tests
-      # Only what the game needs is published.
-      - run: mkdir site && cp headswap.html site/index.html && cp -r cover.webp share.png apple-touch-icon.png headswap-source/favicon.svg hub.config.json CREDITS.md licences site/
+        env:
+          HEADSWAP_OFFLINE_SITE: site
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

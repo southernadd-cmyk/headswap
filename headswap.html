@@ -1392,9 +1392,17 @@ function askHub(t){const s=lender(),id=TALK.id;if(!s)return false;
   lent=s;TALK.until=performance.now()+5000+2*Math.min(90000,Math.max(6000,3000+t.length*100/Math.max(.5,VO.rate))); /* the hub reports the end; this is for one that never does */
   try{if(s.speak(window,t,()=>{if(id===TALK.id&&lent===s){lent=null;TALK.until=0}})===true)return true}catch(e){try{s.cancel(window)}catch(e){}}
   lent=null;TALK.until=0;return false}
-function speak(t){if(!cfg.talk)return;hush();t=t.replace(/\?\?\?/g,'Not found yet:').replace(/\s*\n\s*/g,' ').replace(/([.!?:])\.(?=\s|$)/g,'$1').trim();if(askHub(t))return;
+function speak(t){if(!cfg.talk)return;hush();t=t.replace(/\?\?\?/g,'Not found yet:').replace(/\s*\n\s*/g,' ').replace(/([.!?:])\.(?=\s|$)/g,'$1').trim();const offline=new URLSearchParams(location.search).get('hubOffline')==='1'||navigator.onLine===false;
+  // A downloaded game must not hold the scanner for a cloud voice or a Hub
+  // speech engine that cannot answer offline. Choose a local voice just for
+  // this utterance; do not change the saved preference.
+  if(!offline&&askHub(t))return;
   const s=window.speechSynthesis;if(!s||!window.SpeechSynthesisUtterance)return;
-  const id=TALK.id,u=new SpeechSynthesisUtterance(t),all=s.getVoices(),en=all.filter(v=>/^en([-_]|$)/i.test(v.lang)),l=en.length?en:all,v=l.find(x=>x.name===VO.voiceName)||l[VO.voiceIndex]||l[0];
+  const all=s.getVoices(),available=offline?all.filter(v=>v.localService===true):all;
+  if(offline&&!available.length)return; // Accessible menu/target text stays visible; no silent wait.
+  const en=available.filter(v=>/^en([-_]|$)/i.test(v.lang)),l=en.length?en:available;
+  const v=offline?(available.find(x=>x.name===VO.voiceName)||l[0]):(l.find(x=>x.name===VO.voiceName)||l[VO.voiceIndex]||l[0]);
+  const id=TALK.id,u=new SpeechSynthesisUtterance(t);
   if(v)u.voice=v;u.rate=VO.rate;u.pitch=VO.pitch;u.volume=VO.volume;u.onend=u.onerror=()=>{if(id===TALK.id)TALK.until=0};
   TALK.until=performance.now()+Math.min(30000,1500+u.text.length*85/VO.rate);try{s.speak(u)}catch(e){TALK.until=0}}
 function hush(){TALK.id++;TALK.until=0;if(lent){const s=lent;lent=null;try{s.cancel(window)}catch(e){}}try{speechSynthesis.cancel()}catch(e){}}

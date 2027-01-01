@@ -507,6 +507,43 @@ class Hub(unittest.TestCase):
                 pg, g = self.open(); self.lend(pg); pg.evaluate(change); g.evaluate("heard.length=0;HS.help(0,()=>{})")
                 self.assertEqual([g.evaluate("heard.length"), pg.evaluate("hv.lines")], [1, []]); pg.context.close()
 
+    def test_offline_speech_uses_local_voice_without_changing_preference(self):
+        for auto in (True, False):
+            with self.subTest(auto=auto):
+                query='?hubProfile='+ID+'&hubOffline=1&hubOfflineVersion='+'a'*64
+                pg,g=self.open(dict(autoScan=auto,waitForSpeech=True),dict(voiceName='Cloud'),query=query)
+                self.lend(pg)
+                g.evaluate("""HS.manual=true;heard.length=0;
+                    speechSynthesis.getVoices=()=>[{name:'Cloud',lang:'en-GB',localService:false},{name:'Other local',lang:'fr',localService:true},{name:'English local',lang:'en-GB',localService:true}];
+                    HS.help(0,()=>{})""")
+                self.assertEqual(g.evaluate("heard.at(-1).voice.name"),'English local')
+                self.assertEqual(pg.evaluate("hv.lines"),[])
+                self.assertEqual(pg.evaluate("S['narbe-voice-settings'].voiceName"),'Cloud')
+                # A preferred local voice is respected; even a non-English one.
+                pg.evaluate("send('narbe-voice-settings',{voiceName:'Other local'})")
+                pg.wait_for_timeout(100)
+                g.evaluate("HS.help(1,()=>{})")
+                self.assertEqual(g.evaluate("heard.at(-1).voice.name"),'Other local')
+                # No local voice: no cloud utterance or silent wait; menu text
+                # and the live switch help remain accessible.
+                g.evaluate("""speechSynthesis.getVoices=()=>[{name:'Cloud',lang:'en-GB',localService:false}];
+                    heard.length=0;HS.help(0,()=>{})""")
+                self.assertEqual(g.evaluate("heard.length"),0)
+                self.assertEqual(pg.evaluate("hv.lines"),[])
+                self.assertTrue(g.inner_text('#mt'))
+                self.assertTrue(g.inner_text('#ms'))
+                self.assertTrue(g.inner_text('#say span'))
+                self.assertEqual(g.locator('#say').get_attribute('aria-live'),'polite')
+                if auto:
+                    before=g.evaluate('HS.scan.i')
+                    g.evaluate(TICK,5)
+                    self.assertNotEqual(g.evaluate('HS.scan.i'),before)
+                else:
+                    before=g.evaluate('HS.scan.i')
+                    g.evaluate("HS.noDebounce();HS.press(1,true)")
+                    self.assertNotEqual(g.evaluate('HS.scan.i'),before)
+                pg.context.close()
+
     def test_parking(self):
         pg, g = self.open(dict(parking='auto', loopsBeforeParking=1), dict(ttsEnabled=False)); g.evaluate('HS.manual=true')
         self.assertEqual(g.evaluate('[HS.scan.parked,document.querySelectorAll(".it.on").length]'), [True, 0])
