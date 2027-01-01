@@ -18,13 +18,15 @@ Choose **Tracking** to change or stop tracking. Each profile keeps its own pin u
 
 ## Remix trials
 
-Choose **Remix book → Remix trials** from the title screen to practise five short, move-limited challenges.
+Choose **Remix book → Remix trials** from the title screen to practise seven short, move-limited challenges.
 
 - **Sonic tsunami:** four moves to combine Wave with another head and hit Shield with the remix.
 - **Stampede:** three moves to combine Eruption and Boombox, then pierce two still-raised shields together. Spending either shield too early ends the attempt; keep a charge for the remix.
 - **Crystal blade:** choose the line that cuts Boombox and Wave on both passes in a single move, leaving Gato untouched.
 - **System crash:** freeze two robots, then finish them with doubled damage in two moves.
 - **Cat food:** glitch Wave and Swordy, then collect both heads in three moves without popping them. Do not rip the Boombox.
+- **Grow light:** heal a full heart in one shot by lining up two robots. Leave Gato untouched.
+- **Everything bagel:** trap all five guards, glitch Gato, then collect its head before they recover in three moves.
 
 Time stops while you choose, even if you normally play with moving enemies. Try the optional hint or restart as often as you like. Each trial has its own fewest-moves record per profile. A trial starts fresh each time and leaves your campaign, discoveries and achievements alone.
 

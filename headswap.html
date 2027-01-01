@@ -657,13 +657,25 @@ function strike(p,i,h,o={}){const f=p.f;if(f.dead||i>=p.hits.length)return;const
     f.trialFollow=true;run.trialCount=(run.trialCount||0)+1;run.connected=run.trialCount===2;
   }
   if(run.trial==='catfood'&&h.c==='cats+hot'&&f.trialMark&&f.st==='glitch')f.trialSoftened=true;
+  if(run.trial==='grow'&&h.c==='laser+tree'&&f.hp<hp){
+    if(!f.trialMark)run.trialMiss=true;
+    else f.trialHits++;
+  }
+  if(run.trial==='bagel'&&h.c==='pizza+squid'&&!f.trialMark&&f.hp<hp){
+    if(run.turns===1)run.trialMiss=true;
+    if(run.turns===2&&run.trialBagelReady&&f.st==='glitch')run.trialBagelLoose=true;
+  }
   if(!was&&!up&&t.includes('pizza')&&h.ref!==actId&&hero.head===h){h.ref=actId;h.n++;word(hero.x,hero.y-235,'Charge back!','#ffe21f',32);hud()}
   if(!one)return;
   if(t.includes('lava')&&(h.lvId!==actId||h.lv<3)){h.lv=h.lvId===actId?h.lv+1:1;h.lvId=actId;const c=[tint(h),h.els.includes('fire')?'#ffd21f':'#ffffff'];at(.2,()=>puddle(f.x,f.y,c))}
   if(!up||f.t==='bomb')return;
   if(t.includes('boom')&&!f.boss){calm(f);f.cool=Math.max(f.cool,1)}
   if(t.includes('cats')){f.tm=Math.max(0,f.tm-1);f.cool+=1}
-  if(t.includes('squid')&&!f.boss)f.stun+=1;if(t.includes('stun3')&&!f.boss){f.stun=3;calm(f)}
+  if(t.includes('squid')&&!f.boss)f.stun+=1;if(t.includes('stun3')&&!f.boss){f.stun=3;calm(f);
+    if(run.trial==='bagel'&&h.c==='pizza+squid'&&run.turns===1&&f.trialMark){
+      f.trialTrapped=true;
+      run.trialBagelReady=foes.filter(e=>e.trialMark&&e.trialTrapped&&e.stun>=3).length===5;
+    }}
   if(t.includes('burn2'))f.burn=Math.max(f.burn,2);if(t.includes('burn3'))f.burn=Math.max(f.burn,3);
   if(t.includes('open'))f.open=Math.max(f.open,1+budget);
   if(t.includes('turn')||(t.includes('psy')&&p.main))turn(f)}
@@ -718,7 +730,11 @@ const SHOW={
   heat(e,h,P){sfx.boom();hiss(.9,900,.3);fx.push({t:0,block:1,step(dt){this.t+=dt;return this.t<.8},over(g){const k=Math.min(1,this.t/.2)*Math.min(1,(.8-this.t)/.15),x=W/2,y=130*k-60*(1-k);g.save();g.translate(x,y);g.rotate(this.t*.8);for(let i=0;i<12;i++){g.rotate(TAU/12);g.fillStyle=i%2?'#ffe21f':'#ff8a1f';g.strokeStyle=INK;g.lineWidth=5;g.beginPath();g.moveTo(72,-18);g.lineTo(138,0);g.lineTo(72,18);g.closePath();g.fill();g.stroke()}g.restore();tile(g,h,x,y,112)}});each(P,.24,.05,q=>{puff(q.f.x,q.f.y,50*q.f.s,54,'#ff8a1f');strike(q,0,h,{k:0})})},
   slap(e,h,P){let d=0;const dir=hero.x<e.x?1:-1;sfx.whoosh();fx.push({t:0,block:1,step(dt){this.t+=dt;if(this.t>.24&&!d){d=1;kick(20);sfx.boom();puff(e.x,e.y,80*e.s,130,'#ffe21f');strike(P[0],0,h,{k:900})}return this.t<.5},over(g){const q=clamp(this.t/.24,0,1),a=-1.5*(1-q*q),o=this.t>.38?1-(this.t-.38)/.12:1;g.save();g.globalAlpha=o;g.translate(e.x-dir*60,e.y+30);g.rotate(a*dir);g.scale(dir,1);g.translate(40,-190);spr(g,h,330);g.restore()}})},
   disco(e,h,P){const A=raysFor(W_[h.c],e);[523,659,784,1047].forEach((f,i)=>tone(f,.12,{at:i*.08,v:.07}));rays(h,P,A,46,.22,60,['#ff4fa3','#ffe21f','#35c2ff','#7dff9a']);fx.push({t:0,block:1,step(dt){this.t+=dt;return this.t<.66},over(g){g.save();g.translate(hero.x,hero.y-112);spr(g,h,150*Math.min(1,this.t/.12),this.t*3);g.restore()}})},
-  grow(e,h,P){ATT.laser(e,h,P);P.slice(0,3).forEach(p=>{const x0=p.f.x,y0=p.f.y;fx.push({t:-.25,block:1,step(dt){this.t+=dt;return this.t<.55},over(g){for(let i=0;i<5;i++){const q=clamp(this.t*2.4-i*.13,0,1);if(q>0&&q<1)drawEl(g,'earth',lerp(x0,hero.x,q),lerp(y0-70,hero.y-90,q)-Math.sin(q*Math.PI)*60,15)}}})});at(.6,()=>heal(Math.min(1.5,W_[h.c].per*P.length)))},
+  grow(e,h,P){ATT.laser(e,h,P);P.slice(0,3).forEach(p=>{const x0=p.f.x,y0=p.f.y;fx.push({t:-.25,block:1,step(dt){this.t+=dt;return this.t<.55},over(g){for(let i=0;i<5;i++){const q=clamp(this.t*2.4-i*.13,0,1);if(q>0&&q<1)drawEl(g,'earth',lerp(x0,hero.x,q),lerp(y0-70,hero.y-90,q)-Math.sin(q*Math.PI)*60,15)}}})});at(.6,()=>{
+    const before=hero.hp;
+    heal(Math.min(1.5,W_[h.c].per*P.length));
+    if(run.trial==='grow'&&!run.trialMiss&&hero.hp-before>=1&&foes.filter(f=>f.trialMark&&f.trialHits>0).length===2)run.connected=true;
+  })},
   bagel(e,h,P){each(P,.02,.08,q=>{const f=q.f;let d=0;fx.push({t:0,block:1,step(dt){this.t+=dt;if(this.t>.26&&!d){d=1;sfx.land();kick(5);strike(q,0,h,{k:0})}return this.t<.5},over(g){const p=Math.min(1,this.t/.26),y=f.y-(f.z||0)-lerp(420,50*f.s,p*p);g.save();g.translate(f.x,y);g.scale(1,p<1?1:.62);spr(g,h,150*f.s);g.restore()}})})},
   socks(e,h,P){hiss(.6,1500,.25);each(P,.02,.06,q=>{const f=q.f;let d=0;fx.push({t:0,block:1,step(dt){this.t+=dt;if(this.t>.32&&!d){d=1;kick(5);strike(q,0,h,{k:60})}return this.t<.62},over(g){const k=Math.min(1,this.t/.1)*Math.min(1,(.62-this.t)/.1),y=f.y-250*f.s;for(let i=0;i<6;i++){const p=(this.t*2.6+i*.37)%1,x=f.x+((i*37)%90)-45;g.save();g.translate(x,lerp(y+30,f.y-20,p));g.rotate(.5+i);g.globalAlpha=k;for(const[w,c]of[[17,INK],[9,i%2?tint(h):'#fff']]){g.lineCap='round';g.lineJoin='round';g.lineWidth=w;g.strokeStyle=c;g.beginPath();g.moveTo(0,-14);g.lineTo(0,6);g.lineTo(11,11);g.stroke()}g.restore()}g.globalAlpha=1;g.save();g.translate(f.x,y);spr(g,h,120*k);g.restore()}})})},
   melon(e,h,P){for(let i=0;i<8;i++){const a=i/8*TAU,to={x:clamp(hero.x+Math.cos(a)*230,40,W-40),y:clamp(hero.y+Math.sin(a)*190,200,Hh-30)};lob(hero.x,hero.y,130,to,.36,(g,t)=>{spr(g,h,70,t*9)},(x,y)=>{puff(x,y,14,50,'#ff5a6e');sfx.land()},i*.02)}ATT.boom(e,h,P)},
@@ -738,7 +754,8 @@ function wear(h,from){const old=hero.head,remix=old.c!=='blit'&&old.n>0&&from!==
 function ripHead(e){const p=beside(e),old=hero.head,q=oldHead(e);dashTo(p.x,p.y,.22,()=>{
   if(e.boss){e.dead=1;run.score+=1500;shards(e.x,e.y,150*e.s,e.head,3);for(let i=0;i<6;i++)puff(e.x+rnd(120,-120),e.y,rnd(300),90,pick(['#ffe21f','#ff8a1f','#fff']));kick(18);sfx.rip();sfx.boom();word(e.x,e.y-190*e.s,'Ripped!','#ffe21f',64);run.ripped++;return}
   hero.punch=.3;takeHead(e);if(q)throwHead(old,q);hud()})}
-function takeHead(e){if(run.trial==='catfood'&&e.trialMark&&e.trialSoftened){run.trialCount=(run.trialCount||0)+1;run.connected=run.trialCount===2;}if(!run.trial)HUB.award('first-rip');run.ripped++;e.dead=1;chain++;run.score+=150*Math.min(chain,9);charge(12);puff(e.x,e.y,60*e.s,70,'#ffe21f');kick(9);
+function takeHead(e){if(run.trial==='catfood'&&e.trialMark&&e.trialSoftened){run.trialCount=(run.trialCount||0)+1;run.connected=run.trialCount===2;}if(run.trial==='bagel'&&!e.trialMark&&run.trialBagelReady&&run.trialBagelLoose&&run.turns===3&&foes.filter(f=>f.trialMark&&!f.dead&&f.stun>.001).length===5)run.connected=true;
+  if(!run.trial)HUB.award('first-rip');run.ripped++;e.dead=1;chain++;run.score+=150*Math.min(chain,9);charge(12);puff(e.x,e.y,60*e.s,70,'#ffe21f');kick(9);
   bits.push(...[...Array(10)].map(()=>({x:e.x,y:e.y,z:80*e.s,vx:rnd(260,-260),vy:rnd(120,-120),vz:rnd(420,160),c:pick([e.look.coat,e.look.pants,'#8b98a5']),s:rnd(15,8),l:1.1})));
   wear(e.head,e.loot?'loot':'');if(mods.juice)heal(.5);if(mods.shock)others(e).forEach(f=>{if(dist(f,e)<170)hit(f,2,{from:e,soft:1,push:420})});hud()}
 const threats=()=>live().some(e=>!e.turned&&(e.st==='wind'||e.st==='aim'))||fx.some(f=>f.shot);
@@ -1017,6 +1034,14 @@ function sayTarget(){
     const left=trialDef().limit-run.turns, moves=left+(left===1?' move left.':' moves left.');
     if(a==='rip')return say('Rip '+nameOf(e.head),moves+' '+(h.c!=='blit'&&h.n?'Makes '+nameOf(fuse(h,e.head))+'.':'No charge for a remix.'));
     if(run.trial==='crystal'&&h.c==='laser+sword'&&h.n>0)return say('Crystal blade on '+nameOf(e.head),moves+' Cuts '+plan(h,e).map(p=>nameOf(p.f.head)).join(' and ')+' on both passes.');
+    if(run.trial==='grow'&&h.c==='laser+tree'&&h.n>0){
+      const P=plan(h,e),gain=Math.min(run.max-hero.hp,1.5,W_[h.c].per*P.length);
+      return say('Grow light on '+nameOf(e.head),moves+' Heals '+hearts(gain)+'. Hits '+P.map(p=>nameOf(p.f.head)).join(' and ')+'.')
+    }
+    if(run.trial==='bagel'&&h.c==='pizza+squid'&&h.n>0){
+      const P=plan(h,e),guards=P.filter(p=>p.f.trialMark).length,loose=P.find(p=>!p.f.trialMark);
+      return say('Everything bagel on '+nameOf(e.head),moves+' Hits '+guards+' of 5 guards'+(loose?'; Gato '+(foretell(e).get(loose.f)?.res==='Glitch'?'glitches':'is hit'):'; leaves Gato alone')+'.')
+    }
     if(run.trial==='crash'&&h.c==='boom+cloud'&&h.n>0)return say('System crash on '+nameOf(e.head),moves+' '+(e.open>0?'Targets are exposed; damage doubles.':'Freezes the robots and exposes them.'));
     return say(nameOf(h)+' on '+e.k.n,moves+' '+nameOf(e.head)+' head. '+(e.shield?(tricksOf(h).includes('laser')&&h.n>0?'Hits through the raised shield.':'Shield blocks one hit.'):foretell(e).get(e)?.res==='Glitch'?'Ready to rip after this hit.':h.n+' charges left.'))
   }
@@ -1171,22 +1196,37 @@ const TRIALS={
     prompt:'Glitch Wave and Swordy, then rip both',hintTitle:'Keep the heads',
     hint:'Cat food hits a crowd without popping heads. Fire once, then target each glitching robot to rip its head before it reboots.',
     success:()=> 'Both heads collected without popping them.',
-    setup:[['walk','wave',-.30,-.12,2,true],['walk','sword',.30,-.12,2,true],['walk','boom',0,.25,8,false]]}
+    setup:[['walk','wave',-.30,-.12,2,true],['walk','sword',.30,-.12,2,true],['walk','boom',0,.25,8,false]]},
+  grow:{name:'Grow light',short:'Heal one heart in a single shot.',limit:1,best:'growBest',remix:'laser+tree',pair:['laser','tree'],charges:1,
+    goal:'You are one heart short. In one move hit Boombox and Wave with Grow light and heal that heart. Leave Gato untouched.',
+    prompt:'Heal one heart; leave Gato alone',hintTitle:'Healing in a line',
+    hint:'Each robot in the beam restores half a heart. Boombox and Wave are lined up. Check the healing forecast before firing.',
+    success:()=> 'One heart restored. Gato untouched.',
+    setup:[['walk','boom',-.20,0,8,true],['walk','wave',-.36,0,8,true],['walk','cats',.33,0,8,false]]},
+  bagel:{name:'Everything bagel',short:'Trap five guards and rip Gato in three moves.',limit:3,best:'bagelBest',remix:'pizza+squid',pair:['pizza','squid'],charges:3,
+    goal:'Three moves. First trap the five guards without hitting Gato. Then glitch Gato and rip its head while all five guards are still trapped.',
+    prompt:'Trap five guards, then rip Gato',hintTitle:'A window of three moves',
+    hint:'Aim at a guard in the crowd to trap all five. Then aim at Gato, away from the crowd, to glitch it. Rip Gato on your third move before the guards recover.',
+    success:()=> 'Gato collected while all five guards were trapped.',
+    setup:[['walk','boom',.34,-.20,8,true],['walk','wave',.34,0,8,true],['walk','sword',.34,.20,8,true],['walk','hot',.16,-.20,8,true],['walk','cloud',.16,.20,8,true],['walk','cats',-.35,0,2,false]]}
 };
 const trialDef=()=>TRIALS[run.trial];
-function trialSelect(back=()=>book(titleMenu)){
-  openMenu({h:'Remix trials',s:'Practise different remixes. No timer, unlimited retries, separate records.',
-    items:[...Object.entries(TRIALS).map(([id,t])=>({n:t.name,em:cfg[t.best]?'Best: '+cfg[t.best]:'Unsolved',
-      d:t.short,f:()=>trialBrief(id,back)})),{n:'Back',f:back}]})
+function trialSelect(back=()=>book(titleMenu),page=0){
+  const items=Object.entries(TRIALS),shown=items.slice(page*4,page*4+4);
+  openMenu({h:'Remix trials',s:'Page '+(page+1)+' of 2. No timer, unlimited retries, separate records.',
+    items:[...shown.map(([id,t])=>({n:t.name,em:cfg[t.best]?'Best: '+cfg[t.best]:'Unsolved',
+      d:t.short,f:()=>trialBrief(id,back,page)})),
+      {n:page?'Previous trials':'More trials',f:()=>trialSelect(back,1-page)},
+      {n:'Back',f:back}]})
 }
-function trialBrief(id,back=()=>book(titleMenu)){
+function trialBrief(id,back=()=>book(titleMenu),page=Object.keys(TRIALS).indexOf(id)>=4?1:0){
   const t=TRIALS[id],best=cfg[t.best];
   openMenu({h:t.name,s:t.goal+(best?' Best: '+best+' moves.':' No timer.'),
-    items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Hint',f:()=>trialHint(id,back)},{n:'Back',f:()=>trialSelect(back)}]})
+    items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Hint',f:()=>trialHint(id,back,page)},{n:'Back',f:()=>trialSelect(back,page)}]})
 }
-function trialHint(id,back=()=>book(titleMenu)){
+function trialHint(id,back=()=>book(titleMenu),page=Object.keys(TRIALS).indexOf(id)>=4?1:0){
   const t=TRIALS[id];
-  openMenu({h:t.hintTitle,s:t.hint,items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Back',f:()=>trialBrief(id,back)}]})
+  openMenu({h:t.hintTitle,s:t.hint,items:[{n:'Start trial',f:()=>startTrial(id)},{n:'Back',f:()=>trialBrief(id,back,page)}]})
 }
 function startTrial(id){
   const t=TRIALS[id];
@@ -1199,6 +1239,7 @@ function startTrial(id){
   const head=c=>({...headOf(c,'water'),p:'Mana'});
   const initial=t.pair?fuse(head(t.pair[0]),head(t.pair[1])):head(t.head);
   hero.head={...initial,n:t.charges??chargesFor(initial.c)};
+  if(id==='grow')hero.hp=run.max-1;
   for(const [type,c,side,dy,hp,mark] of t.setup){
     const e=mkFoe(type);
     Object.assign(e,{head:head(c),hp,mhp:hp,x:hero.x+side*W,y:hero.y+dy*Hh,z:0,st:'walk',v:type==='walk'?94:79,
@@ -1232,6 +1273,8 @@ function trialResult(){
   const reason=id==='crystal'?'Aim along Boombox and Wave, not Gato. Check the hit forecast.':
     id==='crash'?'Both targets must be exposed when the second pulse hits.':
     id==='catfood'?'Glitch both required heads first, then rip Wave and Swordy.':
+    id==='grow'?'Use a line that restores a whole heart, without hitting Gato.':
+    id==='bagel'?'Trap all five guards first, glitch Gato second, and rip it while the guards are still trapped.':
     trialLostShield()?'A shield was spent too early. Leave both raised for Stampede.':
     hero.head.c===t.remix?'You made the remix. Leave one move to fire it.':
     !hero.head.n?'Keep a charge left when you rip.':id==='stampede'?'Try the Boombox Grunt before tackling either Shield.':'Try the robot carrying sound before tackling Shield.';
