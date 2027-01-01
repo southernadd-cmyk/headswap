@@ -42,11 +42,16 @@ The project maintainer reported testing the then-current version of Headswap wit
 
 Browser-based and automated testing does not alone establish physical-switch, speech-audio, screen-reader or WCAG conformance for every device.
 
+## Offline play from the Switch Game Hub
+
+The Hub can download this release as an offline snapshot on browsers that support service workers and Cache Storage. It verifies each file and the release version before enabling offline play. Open the Hub again with the same browser and profile to continue; the normal Headswap save still lives separately in that browser and is not part of the downloaded release. Without a verified download, online play remains unchanged.
+
 ## Development
 
 - Play in the browser at the link above, or open `headswap.html` locally.
 - Rebuild after changing `headswap-source`: `python headswap-source/build.py`
-- Test: `python -m unittest discover -s tests` (needs Playwright; the simulated players are in `headswap-source/tests`).
+- Test: `python -m unittest discover -s tests` (needs Node.js 22 and Playwright; the simulated players are in `headswap-source/tests`).
+- Build Pages and its hashed offline manifest: `python tools/build_site.py site` (start with a new output directory). Offline tests exercise the actual release worker and a local Hub contract fixture.
 - `headswap-source/hub.js` links the game to the Hub. `tests/test_hub.py` plays the game inside a simulated Hub.
 - `cover.webp` is made by `python tools/build_cover.py`. The favicon, touch icon and sharing picture are made from it and the game's art by `python tools/build_icons.py`; rebuild the game afterwards.
 - [README.txt](README.txt) explains the game files and local keyboard setup. Art and fonts: [CREDITS.md](CREDITS.md).
