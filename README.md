@@ -35,7 +35,7 @@ Time stops while you choose, even if you normally play with moving enemies. Try 
 - **One switch:** wait for the highlight, then press your switch to choose.
 - **Two switches:** press your Next switch to move the highlight; press your Select switch to choose.
 - By default, time stops while you choose a target or action. Optional Time settings can slow or continue the action while you decide.
-- Options include scan timing, speech, visual effects and sound. The Hub integration shares its supported scan, voice and display preferences, and provides an Exit action.
+- Options include scan timing, speech, visual effects and sound. The Hub integration shares its supported scan, voice and display preferences, and provides an Exit action. Pressing the same switch repeatedly in a Hub game does not change the chosen mode. In standalone play, the optional switch-mode recovery prompt preserves the current mode unless the player deliberately confirms a change.
 - Local run progress and discoveries are saved in the browser. The Hub keeps them separate for each player profile; standalone play has its own storage. Hub achievements include defeating bosses and discovering remixes.
 
 The project maintainer reported testing the then-current version of Headswap with one and two physical switches (Pretorian SimplyWorks, Chrome on Windows 11) on 23 December 2026. [Recorded hardware evidence](https://github.com/southernadd-cmyk/switch/blob/main/accessibility.md#evidence-available) applies to that date, not to later releases.
