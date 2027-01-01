@@ -1089,10 +1089,16 @@ const autoScan=()=>cfg.sw===1||!!(menu&&menu.auto&&(!HUB.on||menu.any)); /* the 
 let lastH='',heardHp=null;const SEL={yellow:'',cyan:'#19e6ff',white:'#ffffff',pink:'#ff9ad5'};
 const AID={brake:true,wait:true,parking:'off',loops:2,solo:false,hc:false,big:false,sel:''},VO={rate:1,pitch:1,volume:1,voiceName:null,voiceIndex:0},TALK={until:0,id:0};
 let lone=0,loneN=0,kept=0,lastPress=-9;
-function rescue(){lone=0;kept=1;lastPress=performance.now()/1000+1.2;const was=menu;openMenu({h:'Only using one switch?',s:'Any switch works on this screen.',auto:1,any:1,items:[{n:'Change to one switch',f(){AID.solo=true;cfg.sw=1;save();tellHub('sw');hero&&!was?resume():titleMenu()}},{n:'Keep two switches',f(){hero&&!was?resume():hero?pauseMenu():titleMenu()}}]})}
+// This recovery aid is standalone only. An embedded game follows the Hub's selected mode,
+// and repeated legitimate switch presses must never interrupt play or change shared settings.
+function rescue(){lone=0;kept=1;lastPress=performance.now()/1000+1.2;
+  const was=menu,where=Math.max(0,scan.i),back=()=>was?openMenu({...was,at:where}):resume();
+  const keep={n:'Keep two switches',f:back};
+  const change=()=>openMenu({h:'Change switch mode?',s:'Choose Change to one switch to confirm. Otherwise keep two switches.',auto:1,any:1,items:[keep,{n:'Change to one switch',f(){AID.solo=true;cfg.sw=1;save();back()}}]});
+  openMenu({h:'Only using one switch?',s:'Either switch works here. Keep your current mode, or choose to change it.',auto:1,any:1,items:[keep,{n:'Change to one switch',f:change}]})}
 function press(n,space){
   const now=performance.now()/1000;audio();if(now-lastPress<cfg.rep)return;lastPress=now;
-  if(cfg.sw===2&&!(menu&&menu.auto)&&!kept&&(!menu||menu.pause)){lone=n===loneN?lone+1:1;loneN=n;if(lone>=15&&(menu||mode==='pick'))return rescue()}
+  if(window.parent===window&&cfg.sw===2&&!(menu&&menu.auto)&&!kept&&(!menu||menu.pause)){lone=n===loneN?lone+1:1;loneN=n;if(lone>=15&&(menu||mode==='pick'))return rescue()}
   if(autoScan()){
     if(scan.parked){sfx.ok();scan.parked=false;scan.i=scan.from;arrive(true);if(menu)menuSay();return}
     if(scan.blank){scan.from=0;rest(true);return}
@@ -1330,7 +1336,8 @@ function route(){
   const names=t=>[...new Set(t)].map(x=>KIND[x].n.toLowerCase()+'s').join(' and ').replace(/^./,c=>c.toUpperCase());
   openMenu({h:'Where next?',s:`${ACTS[run.act].n}. The boss is ${3-run.stop===1?'the next stop':'two stops away'}.`,items:[...o.map(n=>({...(n.type==='fight'?{n:n.th.n,d:`Fight. ${names(n.th.t)}. Win an upgrade.`}:n.type==='elite'?{n:n.th.n+', tougher',d:`Hard fight. ${names(n.th.t)}, plus a Champion. Win a rare upgrade.`}:n.type==='repair'?{n:'Repair shop',d:'No fight. Heal, or gain a heart.'}:n.type==='bench'?{n:'Remix bench',d:'No fight. Start the next one with a fused head.'}:{n:'Strange signal',d:'No fight. A gamble.'}),f:()=>enter(n)}))]})}
 function pauseMenu(at=0){if(run.trial)return trialPause();const items=[{n:'Keep playing',f:resume},{n:'Your upgrades',f:build},{n:'Remix book',em:`${found()} of ${NSEC}`,f:()=>book(()=>pauseMenu(2),Math.max(0,BOOK.indexOf(hero.head.b||hero.head.c))*(innerWidth<=760||innerHeight<=600?2:1))},{n:'How to play',f:()=>help(0,()=>pauseMenu(3))},{n:'Options',f:()=>options(()=>pauseMenu(4))}];
-  if(run.tries>0)items.push({n:'Restart this fight',d:run.tries>50?'':`Uses a retry. You have ${run.tries}.`,f:retry});items.push({n:'Quit to title',d:'You can carry on from the start of this fight.',f:goTitle},...exitItem());openMenu({h:'Paused',pause:1,at,items})}
+  if(run.tries>0)items.push({n:'Restart this fight',d:run.tries>50?'':`Uses a retry. You have ${run.tries}.`,f:()=>confirmRestart(scan.i)});items.push({n:'Quit to title',d:'You can carry on from the start of this fight.',f:goTitle},...exitItem());openMenu({h:'Paused',pause:1,at,items})}
+function confirmRestart(at){openMenu({h:'Restart this fight?',s:'This returns you to the start of this fight with full hearts.'+(run.tries>50?' You can retry as often as you like.':run.tries===1?' This uses your last retry.':` This uses one of your ${run.tries} remaining retries.`),items:[{n:'Keep this fight',f:()=>pauseMenu(at)},{n:'Restart this fight',f:retry}]})}
 function build(){const c={};run.got.forEach(n=>c[n]=(c[n]||0)+1);const l=Object.keys(c);openMenu({h:'Your upgrades',s:l.length?l.map(n=>`${n}${c[n]>1?' ×'+c[n]:''}: ${UPS.find(u=>u.n===n).d}`).join('\n'):'None yet. Win a fight to get one.',items:[{n:'Back',f:()=>pauseMenu(1)}]})}
 function resume(){closeMenu();startPick();hud()}
 function retry(){if(run.tries<50)run.tries--;Object.assign(mods,snap.mods);run.score=snap.score;run.over=snap.over;hero.hp=run.max;fight(run.node)}

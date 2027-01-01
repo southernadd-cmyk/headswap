@@ -368,13 +368,73 @@ class Hub(unittest.TestCase):
     def test_space_still_picks_with_the_brake_off(self):
         pg, g = self.open(dict(spaceBrake=False)); g.press('body', 'Space'); self.assertEqual(g.evaluate('HS.s.menu.h'), 'How hard?')
 
-    def test_one_space_switch_is_never_stuck(self):
-        """Two switches are set but only Space is ever pressed: the rescue screen leads to a game Space can play."""
-        pg, g = self.open(dict(autoScan=False)); g.evaluate(FIGHT)
-        for _ in range(15): g.evaluate("HS.noDebounce();HS.press(1,true)")
-        self.assertEqual(g.evaluate('HS.s.menu.h'), 'Only using one switch?')
-        g.evaluate("HS.noDebounce();HS.press(1,true)"); self.assertEqual((self.cfg(g, 'sw'), g.evaluate('HS.s.mode')), (1, 'pick'))
-        g.evaluate("HS.noDebounce();HS.press(1,true)"); self.assertEqual(g.evaluate('HS.s.mode'), 'act')
+    def test_hub_repeated_switches_do_not_change_mode(self):
+        """The hub's explicit two-switch setting outranks any recovery heuristic."""
+        for key in ('Space', 'Enter'):
+            pg,g=self.open(dict(autoScan=False),voice=dict(ttsEnabled=False));g.evaluate(FIGHT)
+            # Exercise twenty valid choices in a single fight, without ending it early.
+            # This is a test-only durable opponent; each press still uses real game rules.
+            g.evaluate("""HS.cfg.hurt=0; HS.set('queue',[]);
+                for(const f of HS.s.foes){f.hp=f.mhp=1000;f.stun=1000;f.st='walk'};HS.startPick()""")
+            for i in range(20):
+                old=g.evaluate('HS.scan.i'); turns=g.evaluate('HS.s.run.turns')
+                g.evaluate('HS.noDebounce()'); g.press('body',key)
+                self.assertIsNone(g.evaluate('HS.s.menu'), (key,i))
+                if key=='Space':
+                    self.assertEqual(g.evaluate('HS.s.run.turns'),turns)
+                    self.assertNotEqual(g.evaluate('HS.scan.i'),old)
+                else:
+                    self.assertEqual(g.evaluate('HS.s.run.turns'),turns+1)
+                    g.evaluate(TICK,5)
+                    self.assertEqual(g.evaluate('HS.s.mode'),'pick')
+                self.assertEqual(self.cfg(g,'sw'),2)
+            self.assertFalse(pg.evaluate("S['narbe-scan-settings'].autoScan"))
+            self.assertEqual(pg.evaluate("got.filter(m=>m.type==='narbe-scan-settings-changed')"),[])
+            pg.context.close()
+
+    def test_standalone_recovery_changes_mode_only_on_confirmation(self):
+        for choice in ('keep','cancel','change'):
+            c=self.b.new_context(viewport=dict(width=1200,height=720)); c.add_init_script(VOICEBOX)
+            c.route('**/*',lambda r:r.fulfill(content_type='text/html',body=GAME))
+            pg=c.new_page();pg.on('pageerror',lambda e:self.errors.append(str(e)))
+            pg.goto('http://game.test/headswap/#test');g=pg.main_frame
+            g.wait_for_function('!!window.HS');g.evaluate('HS.cfg.sw=2;HS.cfg.talk=0;HS.AID.wait=false;'+FIGHT)
+            for _ in range(15): g.evaluate('HS.noDebounce()');g.press('body','Space')
+            self.assertEqual(g.evaluate('HS.s.menu.h'),'Only using one switch?')
+            self.assertEqual(self.items(g),['Keep two switches','Change to one switch'])
+            self.assertEqual(g.evaluate('HS.scan.i'),0)
+            if choice!='keep':
+                g.evaluate(TICK,g.evaluate('HS.scan.t')+.05);self.assertEqual(g.evaluate('HS.scan.i'),1)
+                g.evaluate('HS.noDebounce()');g.press('body','Space')
+                self.assertEqual(g.evaluate('HS.s.menu.h'),'Change switch mode?')
+                self.assertEqual(g.evaluate('HS.scan.i'),0)
+                self.assertEqual(self.cfg(g,'sw'),2)
+                if choice=='change':g.evaluate(TICK,g.evaluate('HS.scan.t')+.05)
+            g.evaluate('HS.noDebounce()');g.press('body','Space')
+            self.assertEqual((self.cfg(g,'sw'),g.evaluate('HS.s.mode')),(1 if choice=='change' else 2,'pick'))
+            if choice=='change':
+                g.evaluate('HS.noDebounce()');g.press('body','Space');self.assertEqual(g.evaluate('HS.s.mode'),'act')
+            c.close()
+
+    def test_restart_fight_requires_confirmation(self):
+        pg,g=self.open(dict(autoScan=False),voice=dict(ttsEnabled=False));g.evaluate(FIGHT)
+        def select(label):
+            for _ in range(20):
+                item=g.evaluate("HS.scan.list[HS.scan.i]?.n||HS.scan.list[HS.scan.i]")
+                if item==label:g.evaluate('HS.noDebounce()');g.press('body','Enter');return
+                g.evaluate('HS.noDebounce()');g.press('body','Space')
+            self.fail(label)
+        g.evaluate('HS.s.hero.hp=2');g.evaluate('HS.hud()');select('menu')
+        before=g.evaluate('[HS.s.hero.hp,HS.s.run.tries,HS.s.run.turns,HS.s.run.score]')
+        select('Restart this fight');self.assertEqual(g.evaluate('HS.s.menu.h'),'Restart this fight?')
+        self.assertEqual(g.evaluate('HS.scan.i'),0)
+        self.assertEqual(g.evaluate('[HS.s.hero.hp,HS.s.run.tries,HS.s.run.turns,HS.s.run.score]'),before)
+        select('Keep this fight');self.assertEqual(g.evaluate('HS.s.menu.h'),'Paused')
+        self.assertEqual(g.evaluate('[HS.s.hero.hp,HS.s.run.tries,HS.s.run.turns,HS.s.run.score]'),before)
+        select('Restart this fight');select('Restart this fight')
+        self.assertEqual(g.evaluate('HS.s.run.tries'),before[1]-1)
+        self.assertEqual(g.evaluate('HS.s.hero.hp'),g.evaluate('HS.s.run.max'))
+        pg.context.close()
 
     def test_hearts_have_a_name_only_in_a_fight(self):
         pg, g = self.open(); look = "(()=>{const h=document.querySelector('#hearts');return[h.getAttribute('aria-hidden'),h.getAttribute('aria-label')]})()"
